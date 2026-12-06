@@ -25,14 +25,18 @@ def to_jsonable(value):
 async def root(req:QARequest,
                flow: Annotated[str, Path(title="Agent Flow selected")],
                user_id: Annotated[str, Path(title="The ID of the user", min_length=5)]):
-    config = {"configurable": {"thread_id": str(user_id)},"metadata": {"user_id": user_id}}
+    config = {
+        "configurable": {"thread_id": str(user_id)},
+        "metadata": {"user_id": user_id},
+        "callbacks": [callback]
+        }
     # Sync generator so Starlette runs it in a threadpool instead of blocking the event loop
     def event_stream():
         # subgraphs=True because the LLM calls happen inside qa_agent, a nested graph
         for part in app.state.agent.stream(
                 {"messages":[req.user_query]}
                 ,config=config,
-                stream_mode=["updates", "messages"]
+                stream_mode=["custom", "messages"]
                 ,version="v2"
                 ,subgraphs=True
                 ):

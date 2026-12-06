@@ -17,3 +17,16 @@ class QAChatAgentResponse(BaseModel):
         default_factory=list,
         description="Supporting points that expand on the description",
     )
+
+
+class AgentRunMetrics(BaseModel):
+    """Token usage and timing for one agent turn"""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_tokens: int = 0
+    llm_calls: int = 0          # AIMessages in this turn
+    latency_seconds: float = 0.0
+
+    def summary(self) -> str:
+        return (f"Tokens: {self.total_tokens} (in {self.input_tokens} / out {self.output_tokens})"
+                f" · LLM calls: {self.llm_calls} · Latency: {self.latency_seconds:.2f}s")

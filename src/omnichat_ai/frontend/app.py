@@ -134,9 +134,9 @@ def render_agent_event(event: dict):
     if event["type"] == "question":
         st.caption(f"Question: {event['data']}")
         return
-    source = ", ".join(event["data"])
-    with st.expander(f"{event['type']} · {source}"):
-        st.json(event["data"], expanded=2)
+    update = event["data"].get("custom-update")
+    if update:
+        st.markdown(update)
 
 
 def stream_reply(flow: str, user_id: str, user_query: str, events: list, state_panel):
@@ -144,7 +144,6 @@ def stream_reply(flow: str, user_id: str, user_query: str, events: list, state_p
     answer_placeholder.caption("Thinking...")
     answer_id = None
     answer_text = ""
-    result = None
     for event in stream_backend(flow, user_id, user_query):
         if event["type"] == "messages":
             chunk = event["data"][0]
@@ -160,12 +159,13 @@ def stream_reply(flow: str, user_id: str, user_query: str, events: list, state_p
         events.append(event)
         with state_panel:
             render_agent_event(event)
-        # Only the top-level nodes set return_result; a blocked question leaves it as None
-        if not event["namespace"]:
-            for node_output in event["data"].values():
-                result = node_output.get("return_result", result)
     answer_placeholder.empty()
-    return result
+    # The backend no longer streams node updates, so the final answer is the last streamed model message
+    try:
+        result = parse_partial_json(answer_text) if answer_text else None
+    except ValueError:
+        return None
+    return result if isinstance(result, dict) else None
 
 
 st.set_page_config(page_title="OmniChat AI", layout="wide")

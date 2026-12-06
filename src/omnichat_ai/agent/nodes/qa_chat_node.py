@@ -4,13 +4,17 @@ from langchain_tavily import TavilySearch
 from langchain.agents import create_agent
 from omnichat_ai.agent.utils.callback import AgentMetricsCallback
 from omnichat_ai.db import checkpointer
-from omnichat_ai.agent.utils.dto import QAChatAgentResponse
+from omnichat_ai.agent.utils.dto import AgentRunMetrics, QAChatAgentResponse
 from omnichat_ai.agent.state.agent_state import MessagesState
 from openai import OpenAI
 from dotenv import load_dotenv
 from langchain.agents.middleware import HumanInTheLoopMiddleware 
 from langchain_core.runnables.config import merge_configs
-from omnichat_ai.agent.utils.callback import callback
+from omnichat_ai.agent.utils import middleware , utils
+from langgraph.types import GraphOutput
+import time
+from langgraph.config import get_stream_writer
+
 load_dotenv()
 client = OpenAI()
 
@@ -51,13 +55,20 @@ qa_agent = create_agent(model="openai:gpt-5.5", tools=[web_Search]
                             ,system_prompt=system_prompt
                             ,response_format=QAChatAgentResponse
                             ,checkpointer=checkpointer
+                            ,middleware=middleware.middleware
                             )
 def qa_chat_node(state: MessagesState,config:RunnableConfig):
-    
-    result = qa_agent.invoke(
+    start = time.perf_counter()
+    writer= get_stream_writer()
+    result:GraphOutput = qa_agent.invoke(
         {"messages": state["messages"]}
-        ,config=merge_configs(config,{"callbacks": [callback]})
-    )
+        ,config=config
+    ) 
+    latency = time.perf_counter() - start
+    new_messages = result["messages"][len(state["messages"]):]
+    metrics: AgentRunMetrics =utils.get_run_metrics(new_messages,latency)
+    writer({"custom-update":metrics.summary()})
+
     response:QAChatAgentResponse= result["structured_response"]
 
     return {"messages" : result["messages"][len(state["messages"])::],
