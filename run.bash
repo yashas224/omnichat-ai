@@ -27,7 +27,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-uv run fastapi dev src/omnichat_ai/backend/qa-backend.py --port "$BACKEND_PORT" &
+uv run fastapi dev -e omnichat_ai.backend.main:app --port "$BACKEND_PORT" &
 backend_pid=$!
 
 OMNICHAT_BACKEND_URL="http://localhost:$BACKEND_PORT" \

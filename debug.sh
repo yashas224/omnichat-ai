@@ -38,7 +38,7 @@ echo "Waiting for debugger on 127.0.0.1:$DEBUG_PORT..."
 uv run --with debugpy python -Xfrozen_modules=off -m debugpy \
   --listen "127.0.0.1:$DEBUG_PORT" \
   --wait-for-client \
-  -m fastapi dev src/omnichat_ai/backend/qa-backend.py --no-reload --port "$BACKEND_PORT" &
+  -m fastapi dev -e omnichat_ai.backend.main:app --no-reload --port "$BACKEND_PORT" &
 backend_pid=$!
 
 # No timeout: this also waits for the debugger, which can take as long as it takes to attach
