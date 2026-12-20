@@ -3,7 +3,7 @@ from langchain_core.tools import tool
 from langchain_tavily import TavilySearch
 from langchain.agents import create_agent
 from omnichat_ai.agent.utils.callback import AgentMetricsCallback
-from omnichat_ai.db import checkpointer
+from omnichat_ai.backend.database import checkpointer
 from omnichat_ai.agent.utils.dto import AgentRunMetrics, QAChatAgentResponse
 from omnichat_ai.agent.state.agent_state import MessagesState
 from openai import OpenAI

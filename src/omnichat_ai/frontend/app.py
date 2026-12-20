@@ -45,7 +45,7 @@ def clear_backend_chat(user_id: str):
 
 
 def get_metrics(user_id: str):
-    response = requests.get(f"{BACKEND_URL}/metrics/{quote(user_id, safe='')}", timeout=METRICS_TIMEOUT_SECONDS)
+    response = requests.get(f"{BACKEND_URL}/chat/metrics/{quote(user_id, safe='')}", timeout=METRICS_TIMEOUT_SECONDS)
     response.raise_for_status()
     return response.json()
 

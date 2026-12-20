@@ -34,3 +34,5 @@ Thumbs.db
 
 #  chroma local DB
 .chroma_db
+/.agents
+/.claude

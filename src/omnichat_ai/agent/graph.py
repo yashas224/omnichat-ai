@@ -4,7 +4,7 @@ from omnichat_ai.agent.nodes.sanity_node import sanity_node
 from omnichat_ai.agent.nodes.qa_chat_node import qa_chat_node
 
 from omnichat_ai.agent.state.agent_state import MessagesState
-from omnichat_ai.db import checkpointer
+from omnichat_ai.backend.database import checkpointer
 
 def sanity_check(state: MessagesState):
     if state["sanity_Result"]:

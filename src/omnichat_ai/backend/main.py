@@ -1,0 +1,24 @@
+from contextlib import asynccontextmanager
+from fastapi import Depends, FastAPI
+
+from omnichat_ai.backend.database import create_db_and_tables
+from .routers import login, qa_chat
+from omnichat_ai.agent.graph import agent
+
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.agent=agent
+    create_db_and_tables()
+    yield
+
+app = FastAPI(lifespan=lifespan)
+
+app.include_router(prefix="/user",router=login.login_router)
+app.include_router(prefix="/chat",router=qa_chat.chat_router)
+
+
+@app.get("/")
+async def root():
+    return {"message": "Hello OmniChat !!"}
