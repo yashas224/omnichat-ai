@@ -12,15 +12,15 @@ async def signup(userRequest:SignUpRequest, userService : user_service_dependenc
         response.status_code= HTTPStatus.CREATED
         return UserResponse(message=f"User {userRequest.user_id} Successfully signed up")
     else:
-        response.status_code= HTTPStatus.BAD_REQUEST
-        return UserResponse(message="Failed to siginUp")
+        response.status_code= HTTPStatus.CONFLICT
+        return UserResponse(message="User ID already taken")
 
 
 @login_router.post("/login/", tags=["login"], response_model=UserResponse)
-async def signup(userRequest:LoginRequest, userService : user_service_dependency ,response : Response):
+async def login(userRequest:LoginRequest, userService : user_service_dependency ,response : Response):
     if userService.user_login(userRequest):
         response.status_code= HTTPStatus.OK
         return UserResponse(message=f"User {userRequest.user_id} Successfully Logged in")
     else:
         response.status_code= HTTPStatus.UNAUTHORIZED
-        return UserResponse(message="Incorrect Username/password")
+        return UserResponse(message="Incorrect user ID or password")
