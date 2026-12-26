@@ -12,6 +12,7 @@ from omnichat_ai.agent.graph import agent
 from omnichat_ai.agent.utils.callback import callback
 import re
 import unicodedata
+from omnichat_ai.backend.util import util
 
 
 chat_router = APIRouter()
@@ -20,10 +21,10 @@ chat_router = APIRouter()
 def to_jsonable(value):
     return value.model_dump() if isinstance(value, BaseModel) else str(value)
 
-@chat_router.post("/{flow}/{user_id}")
+@chat_router.post("/{flow}/")
 async def root(req:QARequest,
                flow: Annotated[str, Path(title="Agent Flow selected")],
-               user_id: Annotated[str, Path(title="The ID of the user", min_length=5)]
+               user_id: util.token_dependency
                ,request: Request):
     config = {
         "configurable": {"thread_id": str(user_id)},
@@ -50,11 +51,12 @@ async def root(req:QARequest,
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
-@chat_router.delete("/{user_id}", status_code=204)
-async def clear_chat(user_id: Annotated[str, Path(title="The ID of the user", min_length=5)],request: Request):
+@chat_router.delete("/", status_code=204)
+async def clear_chat(user_id: util.token_dependency
+                     ,request: Request):
     # Removes the conversation the agent remembers for this user, including the nested qa_agent's
     request.app.state.agent.checkpointer.delete_thread(str(user_id))
 
-@chat_router.get("/metrics/{user_id}")
-async def metrics(user_id: Annotated[str, Path(title="The ID of the user", min_length=5)]):
+@chat_router.get("/metrics/")
+async def metrics(user_id: util.token_dependency):
     return callback.get_metrics(user_id)
