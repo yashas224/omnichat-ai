@@ -3,6 +3,8 @@ from pathlib import Path
 
 import streamlit as st
 
+from omnichat_ai.frontend import session
+
 BACKGROUND_IMAGE = Path(__file__).parent / "assets" / "background.svg"
 
 
@@ -20,9 +22,11 @@ def render_background():
     """)
 
 
+session.restore()
 logged_in = "access_token" in st.session_state
 st.set_page_config(page_title="OmniChat AI", layout="wide" if logged_in else "centered")
 render_background()
+session.sync_cookie()
 
 # Only the page for the current login state is registered, so the chat page can't be opened while logged out
 if logged_in:

@@ -1,6 +1,6 @@
 import streamlit as st
 
-from omnichat_ai.frontend import api
+from omnichat_ai.frontend import api, session
 
 st.title("OmniChat AI")
 login_tab, signup_tab = st.tabs(["Log in", "Sign up"])
@@ -16,8 +16,7 @@ with login_tab, st.form("login_form"):
             if error:
                 st.error(error)
             else:
-                st.session_state["user_id"] = user_id
-                st.session_state["access_token"] = token
+                session.start(user_id, token)
                 # app.py now registers the chat page instead of this one
                 st.rerun()
 

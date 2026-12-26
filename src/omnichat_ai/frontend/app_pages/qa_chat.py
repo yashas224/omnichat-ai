@@ -2,6 +2,7 @@ import requests
 import streamlit as st
 from langchain_core.utils.json import parse_partial_json
 
+from omnichat_ai.frontend import session
 from omnichat_ai.frontend.api import clear_backend_chat, get_metrics, stream_backend
 
 QA_CHAT = "QA Chat"
@@ -131,9 +132,7 @@ with st.sidebar:
     # Plain text, so characters like '_' in the ID aren't treated as Markdown
     st.text(user_id)
     if st.button("Log out", icon=":material/logout:", width="stretch"):
-        # Everything goes, so the next person to log in here can't see this conversation
-        st.session_state.clear()
-        st.rerun()
+        session.logout()
     selected_mode = st.selectbox("Chat Mode", options=list(FLOWS))
     clear_screen_clicked = st.button(
         "Clear Chat Screen",
