@@ -13,10 +13,10 @@ AGENT_PANEL_WIDTH = "24rem"
 SIDEBAR_COLOR = "rgb(38, 39, 48)"
 
 
-def render_metrics(user_id: str):
+def render_metrics(token: str):
     st.subheader("LLM Metrics")
     try:
-        metrics = get_metrics(user_id)
+        metrics = get_metrics(token)
     except requests.RequestException:
         st.caption("Metrics are unavailable.")
         return
@@ -92,12 +92,12 @@ def render_agent_event(event: dict):
         st.markdown(update)
 
 
-def stream_reply(flow: str, user_id: str, user_query: str, events: list, state_panel):
+def stream_reply(flow: str, token: str, user_query: str, events: list, state_panel):
     answer_placeholder = st.empty()
     answer_placeholder.caption("Thinking...")
     answer_id = None
     answer_text = ""
-    for event in stream_backend(flow, user_id, user_query):
+    for event in stream_backend(flow, token, user_query):
         if event["type"] == "messages":
             chunk = event["data"][0]
             # Tool calls and tool results also arrive here, but only model text is the answer
@@ -122,6 +122,7 @@ def stream_reply(flow: str, user_id: str, user_query: str, events: list, state_p
 
 
 user_id = st.session_state["user_id"]
+token = st.session_state["access_token"]
 render_chat_styles()
 st.title("OmniChat AI")
 
@@ -157,7 +158,7 @@ messages = st.session_state.setdefault("messages", [])
 agent_events = st.session_state.setdefault("agent_events", [])
 if clear_history_clicked:
     try:
-        clear_backend_chat(user_id)
+        clear_backend_chat(token)
         clear_screen_clicked = True
     except requests.RequestException as error:
         st.sidebar.error(f"Could not clear the chat history: {error}")
@@ -185,7 +186,7 @@ with chat_history:
 
         with st.chat_message("assistant"):
             try:
-                result = stream_reply(FLOWS[selected_mode], user_id, question, agent_events, state_panel)
+                result = stream_reply(FLOWS[selected_mode], token, question, agent_events, state_panel)
                 reply = {"role": "assistant", "result": result}
             except requests.RequestException as error:
                 reply = {"role": "assistant", "error": f"Could not get an answer from the backend: {error}"}
@@ -194,4 +195,4 @@ with chat_history:
 
 # Rendered last so the numbers include the question answered in this run
 with metrics_section:
-    render_metrics(user_id)
+    render_metrics(token)

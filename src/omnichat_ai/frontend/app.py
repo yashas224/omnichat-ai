@@ -20,7 +20,7 @@ def render_background():
     """)
 
 
-logged_in = "user_id" in st.session_state
+logged_in = "access_token" in st.session_state
 st.set_page_config(page_title="OmniChat AI", layout="wide" if logged_in else "centered")
 render_background()
 

@@ -11,12 +11,15 @@ with login_tab, st.form("login_form"):
     if st.form_submit_button("Log in", type="primary", width="stretch"):
         if not user_id or not password:
             st.error("Enter your user ID and password.")
-        elif error := api.login(user_id, password):
-            st.error(error)
         else:
-            st.session_state["user_id"] = user_id
-            # app.py now registers the chat page instead of this one
-            st.rerun()
+            token, error = api.login(user_id, password)
+            if error:
+                st.error(error)
+            else:
+                st.session_state["user_id"] = user_id
+                st.session_state["access_token"] = token
+                # app.py now registers the chat page instead of this one
+                st.rerun()
 
 with signup_tab, st.form("signup_form"):
     new_user_id = st.text_input("User ID", key="signup_user_id", help=api.USER_ID_RULES, autocomplete="username").strip()

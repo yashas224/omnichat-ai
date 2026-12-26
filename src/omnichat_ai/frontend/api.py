@@ -1,6 +1,5 @@
 import json
 import os
-from urllib.parse import quote
 
 import requests
 
@@ -41,8 +40,8 @@ def error_message(response: requests.Response) -> str:
     return "Something went wrong on the server. Please try again later."
 
 
-def post_credentials(action: str, user_id: str, password: str) -> str | None:
-    """Returns None on success, otherwise the message to show the user."""
+def post_credentials(action: str, user_id: str, password: str) -> tuple[requests.Response | None, str | None]:
+    """Returns the response on success, otherwise the message to show the user."""
     try:
         response = requests.post(
             f"{BACKEND_URL}/user/{action}/",
@@ -50,22 +49,35 @@ def post_credentials(action: str, user_id: str, password: str) -> str | None:
             timeout=AUTH_TIMEOUT_SECONDS,
         )
     except requests.RequestException:
-        return "Can't reach the server. Please try again later."
-    return None if response.ok else error_message(response)
+        return None, "Can't reach the server. Please try again later."
+    return (response, None) if response.ok else (None, error_message(response))
 
 
-def login(user_id: str, password: str) -> str | None:
-    return post_credentials("login", user_id, password)
+def login(user_id: str, password: str) -> tuple[str | None, str | None]:
+    """Returns the access token on success, otherwise the message to show the user."""
+    response, error = post_credentials("login", user_id, password)
+    if error:
+        return None, error
+    # The backend sends the token as a cookie; these calls come from the Streamlit server, so we keep it ourselves
+    token = response.cookies.get("access_token")
+    if not token:
+        return None, "Something went wrong on the server. Please try again later."
+    return token, None
 
 
 def signup(user_id: str, password: str) -> str | None:
-    return post_credentials("signup", user_id, password)
+    return post_credentials("signup", user_id, password)[1]
 
 
-def stream_backend(flow: str, user_id: str, user_query: str):
+def auth_headers(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def stream_backend(flow: str, token: str, user_query: str):
     with requests.post(
-        f"{BACKEND_URL}/chat/{flow}/{quote(user_id, safe='')}",
+        f"{BACKEND_URL}/chat/{flow}/",
         json={"user_query": user_query},
+        headers=auth_headers(token),
         timeout=REQUEST_TIMEOUT_SECONDS,
         stream=True,
     ) as response:
@@ -79,12 +91,12 @@ def stream_backend(flow: str, user_id: str, user_query: str):
             yield json.loads(payload)
 
 
-def clear_backend_chat(user_id: str):
-    response = requests.delete(f"{BACKEND_URL}/chat/{quote(user_id, safe='')}", timeout=METRICS_TIMEOUT_SECONDS)
+def clear_backend_chat(token: str):
+    response = requests.delete(f"{BACKEND_URL}/chat/", headers=auth_headers(token), timeout=METRICS_TIMEOUT_SECONDS)
     response.raise_for_status()
 
 
-def get_metrics(user_id: str):
-    response = requests.get(f"{BACKEND_URL}/chat/metrics/{quote(user_id, safe='')}", timeout=METRICS_TIMEOUT_SECONDS)
+def get_metrics(token: str):
+    response = requests.get(f"{BACKEND_URL}/chat/metrics/", headers=auth_headers(token), timeout=METRICS_TIMEOUT_SECONDS)
     response.raise_for_status()
     return response.json()

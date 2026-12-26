@@ -22,10 +22,9 @@ async def login(userRequest:LoginRequest, userService : user_service_dependency 
         response.status_code= HTTPStatus.OK
         response.set_cookie(key="access_token"
                             ,httponly=True
-                            ,value=util.create_access_token(user_id=userRequest.user_id
-                            ,role="user"
+                            ,value=util.create_access_token(user_id=userRequest.user_id,role="user")
                             ,samesite="lax"
-                            ,max_age=15*60))
+                            ,max_age=15*60)
         return UserResponse(message=f"User {userRequest.user_id} Successfully Logged in")
     else:
         response.status_code= HTTPStatus.UNAUTHORIZED
