@@ -1,9 +1,20 @@
+import re
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 import requests
 import streamlit as st
 from langchain_core.utils.json import parse_partial_json
 
 from omnichat_ai.frontend import session
-from omnichat_ai.frontend.api import clear_backend_chat, get_metrics, stream_backend
+from omnichat_ai.frontend.api import (
+    clear_backend_chat,
+    create_session,
+    delete_session,
+    get_metrics,
+    get_sessions,
+    stream_backend,
+)
 
 QA_CHAT = "QA Chat"
 DOCUMENT_QA_CHAT = "Document QA Chat"
@@ -12,12 +23,28 @@ FLOWS = {QA_CHAT: "qa_chat", DOCUMENT_QA_CHAT: "document_qa_chat"}
 CHAT_HEIGHT_PIXELS = 600
 AGENT_PANEL_WIDTH = "24rem"
 SIDEBAR_COLOR = "rgb(38, 39, 48)"
+SESSION_NAME_MAX_CHARS = 100
+TIME_FORMAT = "%d %b %Y, %H:%M"
 
 
-def render_metrics(token: str):
+def plain_label(text: str) -> str:
+    """Escapes Markdown, so a session name like 'my_notes' shows as typed in buttons and headings."""
+    return re.sub(r"([\\`*_{}\[\]()<>#+\-.!|~:$])", r"\\\1", text)
+
+
+def format_time(value: str) -> str:
+    # The browser's timezone, so the times match the user's clock
+    try:
+        zone = ZoneInfo(st.context.timezone) if st.context.timezone else UTC
+    except ZoneInfoNotFoundError:
+        zone = UTC
+    return datetime.fromisoformat(value).astimezone(zone).strftime(TIME_FORMAT)
+
+
+def render_metrics(token: str, session_id: str):
     st.subheader("LLM Metrics")
     try:
-        metrics = get_metrics(token)
+        metrics = get_metrics(token, session_id)
     except requests.RequestException:
         st.caption("Metrics are unavailable.")
         return
@@ -39,19 +66,29 @@ def render_chat_styles():
     [data-testid="stMainBlockContainer"] {{
         padding-right: calc({AGENT_PANEL_WIDTH} + 2rem);
     }}
-    .st-key-agent_state {{
+    .st-key-agent_panel {{
         position: fixed;
         /* Starts below Streamlit's toolbar so entries never slide under it; the shadow fills the gap */
         top: 3.75rem;
         right: 0;
         bottom: 0;
         width: {AGENT_PANEL_WIDTH};
-        height: auto !important;
         padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
         background: {SIDEBAR_COLOR};
         box-shadow: 0 -3.75rem 0 {SIDEBAR_COLOR};
+        z-index: 1;
+    }}
+    /* The session details stay at the top while the agent's updates scroll below them */
+    .st-key-agent_state {{
+        flex: 1 1 0;
+        min-height: 0;
+        height: auto !important;
         border: none;
         border-radius: 0;
+        padding: 0;
     }}
     </style>
     """)
@@ -93,12 +130,12 @@ def render_agent_event(event: dict):
         st.markdown(update)
 
 
-def stream_reply(flow: str, token: str, user_query: str, events: list, state_panel):
+def stream_reply(flow: str, token: str, session_id: str, user_query: str, events: list, state_panel):
     answer_placeholder = st.empty()
     answer_placeholder.caption("Thinking...")
     answer_id = None
     answer_text = ""
-    for event in stream_backend(flow, token, user_query):
+    for event in stream_backend(flow, token, session_id, user_query):
         if event["type"] == "messages":
             chunk = event["data"][0]
             # Tool calls and tool results also arrive here, but only model text is the answer
@@ -122,10 +159,77 @@ def stream_reply(flow: str, token: str, user_query: str, events: list, state_pan
     return result if isinstance(result, dict) else None
 
 
+def select_session(session_id: str):
+    st.session_state["selected_session_id"] = session_id
+
+
+def forget_session(session_id: str):
+    """Drops everything this page keeps for a session that no longer exists."""
+    st.session_state["chat_sessions"] = [
+        chat_session for chat_session in st.session_state["chat_sessions"] if chat_session["session_id"] != session_id
+    ]
+    st.session_state.setdefault("session_messages", {}).pop(session_id, None)
+    st.session_state.setdefault("session_agent_events", {}).pop(session_id, None)
+    if st.session_state.get("selected_session_id") == session_id:
+        del st.session_state["selected_session_id"]
+
+
+def render_add_session(token: str):
+    with (
+        st.popover("Add session", icon=":material/add:", width="stretch"),
+        st.form("add_session_form", clear_on_submit=True, border=False),
+    ):
+        name = st.text_input("Session name", max_chars=SESSION_NAME_MAX_CHARS).strip()
+        if st.form_submit_button("Create", type="primary", width="stretch"):
+            if not name:
+                st.error("Enter a session name.")
+                return
+            created, error = create_session(token, name)
+            if error:
+                st.error(error)
+                return
+            # The new session goes to the top of the list and opens straight away
+            st.session_state["chat_sessions"].insert(0, created)
+            select_session(created["session_id"])
+            st.rerun()
+
+
+def render_session_list(token: str, selected_id: str | None):
+    chat_sessions = st.session_state["chat_sessions"]
+    if not chat_sessions:
+        st.caption("No sessions yet.")
+        return
+    for chat_session in chat_sessions:
+        session_id = chat_session["session_id"]
+        name_column, delete_column = st.columns([5, 1], vertical_alignment="center", gap="xsmall")
+        name_column.button(
+            plain_label(chat_session["session_name"]),
+            key=f"select_{session_id}",
+            type="primary" if session_id == selected_id else "secondary",
+            width="stretch",
+            on_click=select_session,
+            args=(session_id,),
+        )
+        if delete_column.button(
+            "", icon=":material/delete:", key=f"delete_{session_id}", help="Delete this session", type="tertiary"
+        ):
+            error = delete_session(token, session_id)
+            if error:
+                st.error(f"Could not delete the session: {error}")
+            else:
+                forget_session(session_id)
+                st.rerun()
+
+
+def render_session_details(chat_session: dict):
+    st.markdown(f"**{plain_label(chat_session['session_name'])}**")
+    st.caption(f"Created: {format_time(chat_session['created_at'])}")
+    st.caption(f"Updated: {format_time(chat_session['updated_at'])}")
+    st.divider()
+
+
 user_id = st.session_state["user_id"]
 token = st.session_state["access_token"]
-render_chat_styles()
-st.title("OmniChat AI")
 
 with st.sidebar:
     st.markdown("Signed in as")
@@ -133,6 +237,36 @@ with st.sidebar:
     st.text(user_id)
     if st.button("Log out", icon=":material/logout:", width="stretch"):
         session.logout()
+
+    st.subheader("Sessions")
+    # Login loads them, but after a page refresh the login comes back from the cookie and this page loads them
+    if "chat_sessions" not in st.session_state:
+        loaded_sessions, load_error = get_sessions(token)
+        if load_error:
+            st.error(f"Could not load your sessions: {load_error}")
+            st.button("Retry", icon=":material/refresh:", width="stretch")
+            st.stop()
+        st.session_state["chat_sessions"] = loaded_sessions
+
+    render_add_session(token)
+    selected_session_id = st.session_state.get("selected_session_id")
+    render_session_list(token, selected_session_id)
+
+selected_session = next(
+    (
+        chat_session
+        for chat_session in st.session_state["chat_sessions"]
+        if chat_session["session_id"] == selected_session_id
+    ),
+    None,
+)
+if selected_session is None:
+    st.title("OmniChat AI")
+    st.info("Create a session or pick one on the left to start chatting.", icon=":material/forum:")
+    st.stop()
+
+with st.sidebar:
+    st.divider()
     selected_mode = st.selectbox("Chat Mode", options=list(FLOWS))
     clear_screen_clicked = st.button(
         "Clear Chat Screen",
@@ -147,17 +281,21 @@ with st.sidebar:
     )
     metrics_section = st.container()
 
+render_chat_styles()
+st.title(plain_label(selected_session["session_name"]))
+
 chat_history = st.container(height=CHAT_HEIGHT_PIXELS, autoscroll=True, key="chat_history")
 # Inside the main area instead of pinned to the page, so it stays as wide as the messages above it
 with st.container():
     question = st.chat_input("Ask a question")
 
-messages = st.session_state.setdefault("messages", [])
+# Each session keeps its own screen; like before, these are lost on a page refresh
+messages = st.session_state.setdefault("session_messages", {}).setdefault(selected_session_id, [])
 # Holds every question's events in order, oldest first, with a marker where each question starts
-agent_events = st.session_state.setdefault("agent_events", [])
+agent_events = st.session_state.setdefault("session_agent_events", {}).setdefault(selected_session_id, [])
 if clear_history_clicked:
     try:
-        clear_backend_chat(token)
+        clear_backend_chat(token, selected_session_id)
         clear_screen_clicked = True
     except requests.RequestException as error:
         st.sidebar.error(f"Could not clear the chat history: {error}")
@@ -167,7 +305,9 @@ if clear_screen_clicked:
 if question:
     agent_events.append({"type": "question", "data": question})
 
-state_panel = st.container(height=CHAT_HEIGHT_PIXELS, autoscroll=True, key="agent_state")
+with st.container(key="agent_panel"):
+    render_session_details(selected_session)
+    state_panel = st.container(height=CHAT_HEIGHT_PIXELS, autoscroll=True, border=False, key="agent_state")
 with state_panel:
     for agent_event in agent_events:
         render_agent_event(agent_event)
@@ -185,7 +325,7 @@ with chat_history:
 
         with st.chat_message("assistant"):
             try:
-                result = stream_reply(FLOWS[selected_mode], token, question, agent_events, state_panel)
+                result = stream_reply(FLOWS[selected_mode], token, selected_session_id, question, agent_events, state_panel)
                 reply = {"role": "assistant", "result": result}
             except requests.RequestException as error:
                 reply = {"role": "assistant", "error": f"Could not get an answer from the backend: {error}"}
@@ -194,4 +334,4 @@ with chat_history:
 
 # Rendered last so the numbers include the question answered in this run
 with metrics_section:
-    render_metrics(token)
+    render_metrics(token, selected_session_id)

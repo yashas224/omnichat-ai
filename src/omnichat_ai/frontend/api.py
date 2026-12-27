@@ -40,6 +40,9 @@ def error_message(response: requests.Response) -> str:
     return "Something went wrong on the server. Please try again later."
 
 
+UNREACHABLE_MESSAGE = "Can't reach the server. Please try again later."
+
+
 def post_credentials(action: str, user_id: str, password: str) -> tuple[requests.Response | None, str | None]:
     """Returns the response on success, otherwise the message to show the user."""
     try:
@@ -49,7 +52,7 @@ def post_credentials(action: str, user_id: str, password: str) -> tuple[requests
             timeout=AUTH_TIMEOUT_SECONDS,
         )
     except requests.RequestException:
-        return None, "Can't reach the server. Please try again later."
+        return None, UNREACHABLE_MESSAGE
     return (response, None) if response.ok else (None, error_message(response))
 
 
@@ -73,11 +76,45 @@ def auth_headers(token: str) -> dict:
     return {"Authorization": f"Bearer {token}"}
 
 
-def stream_backend(flow: str, token: str, user_query: str):
+def chat_headers(token: str, session_id: str) -> dict:
+    # Every /chat call says which of the user's sessions it belongs to
+    return auth_headers(token) | {"session_id": str(session_id)}
+
+
+def session_request(method: str, path: str, token: str, **kwargs) -> tuple[requests.Response | None, str | None]:
+    """Returns the response on success, otherwise the message to show the user."""
+    try:
+        response = requests.request(
+            method, f"{BACKEND_URL}/session/{path}", headers=auth_headers(token), timeout=AUTH_TIMEOUT_SECONDS, **kwargs
+        )
+    except requests.RequestException:
+        return None, UNREACHABLE_MESSAGE
+    return (response, None) if response.ok else (None, error_message(response))
+
+
+def get_sessions(token: str) -> tuple[list[dict] | None, str | None]:
+    """Returns the user's sessions, newest first, otherwise the message to show the user."""
+    response, error = session_request("GET", "get-all", token)
+    if error:
+        return None, error
+    # ISO 8601 times from the same server sort correctly as text
+    return sorted(response.json(), key=lambda chat_session: chat_session["created_at"], reverse=True), None
+
+
+def create_session(token: str, name: str) -> tuple[dict | None, str | None]:
+    response, error = session_request("POST", "", token, json={"session_name": name})
+    return (None, error) if error else (response.json(), None)
+
+
+def delete_session(token: str, session_id: str) -> str | None:
+    return session_request("DELETE", str(session_id), token)[1]
+
+
+def stream_backend(flow: str, token: str, session_id: str, user_query: str):
     with requests.post(
         f"{BACKEND_URL}/chat/{flow}/",
         json={"user_query": user_query},
-        headers=auth_headers(token),
+        headers=chat_headers(token, session_id),
         timeout=REQUEST_TIMEOUT_SECONDS,
         stream=True,
     ) as response:
@@ -91,12 +128,16 @@ def stream_backend(flow: str, token: str, user_query: str):
             yield json.loads(payload)
 
 
-def clear_backend_chat(token: str):
-    response = requests.delete(f"{BACKEND_URL}/chat/", headers=auth_headers(token), timeout=METRICS_TIMEOUT_SECONDS)
+def clear_backend_chat(token: str, session_id: str):
+    response = requests.delete(
+        f"{BACKEND_URL}/chat/", headers=chat_headers(token, session_id), timeout=METRICS_TIMEOUT_SECONDS
+    )
     response.raise_for_status()
 
 
-def get_metrics(token: str):
-    response = requests.get(f"{BACKEND_URL}/chat/metrics/", headers=auth_headers(token), timeout=METRICS_TIMEOUT_SECONDS)
+def get_metrics(token: str, session_id: str):
+    response = requests.get(
+        f"{BACKEND_URL}/chat/metrics/", headers=chat_headers(token, session_id), timeout=METRICS_TIMEOUT_SECONDS
+    )
     response.raise_for_status()
     return response.json()

@@ -17,6 +17,10 @@ with login_tab, st.form("login_form"):
                 st.error(error)
             else:
                 session.start(user_id, token)
+                chat_sessions, error = api.get_sessions(token)
+                # On failure the chat page tries again and shows the error there
+                if not error:
+                    st.session_state["chat_sessions"] = chat_sessions
                 # app.py now registers the chat page instead of this one
                 st.rerun()
 
