@@ -1,6 +1,7 @@
 import re
 from typing import Annotated
-
+import uuid
+from datetime import datetime
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 
@@ -64,3 +65,14 @@ class SignUpRequest(BaseModel):
 
 class UserResponse(BaseModel):
     message: str
+
+
+class UserSessionRequest(BaseModel):
+    session_name: str
+
+
+class UserSessionResponse(BaseModel):
+    session_id: uuid.UUID
+    session_name: str
+    created_at: datetime
+    updated_at: datetime
