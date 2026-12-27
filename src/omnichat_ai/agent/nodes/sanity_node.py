@@ -10,7 +10,7 @@ client = OpenAI()
 
 def sanity_node(state: MessagesState):
     allow = False
-    user_query = basic_sanitize(state["messages"][-1])
+    user_query = basic_sanitize(state["messages"][-1].text)
     if user_query:
         response = client.moderations.create(
             model="omni-moderation-latest", input=user_query

@@ -77,3 +77,8 @@ class UserSessionResponse(BaseModel):
     session_name: str
     created_at: datetime
     updated_at: datetime
+
+
+class UserSessionDetailResponse(BaseModel):
+    content: str
+    msg_type: str

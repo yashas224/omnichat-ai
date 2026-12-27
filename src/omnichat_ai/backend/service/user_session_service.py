@@ -30,10 +30,12 @@ class UserSessionService:
         return sessions
 
     def get_user_session(self, user_id: str, session_id: uuid.UUID):
-        session: UserSession = self.userSessionRepo.get_by_sessionid(
-            session_id=session_id
-        )
-        return session
+        if self.verify_session(user_id,session_id):
+            session: UserSession = self.userSessionRepo.get_by_sessionid(
+                session_id=session_id
+            )
+            return session
+        return None
 
     def verify_session(self, user_id: str, session_id: uuid.UUID) -> bool:
         try:

@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -9,7 +10,8 @@ from langchain_core.utils.json import parse_partial_json
 from omnichat_ai.frontend import session
 from omnichat_ai.frontend.api import (clear_backend_chat, create_session,
                                       delete_session, get_metrics,
-                                      get_sessions, stream_backend)
+                                      get_session_detail, get_sessions,
+                                      stream_backend)
 
 QA_CHAT = "QA Chat"
 DOCUMENT_QA_CHAT = "Document QA Chat"
@@ -102,7 +104,7 @@ def render_message(message: dict):
         st.markdown(message["result"]["description"])
         for point in message["result"]["sub_points"]:
             st.markdown(f"- {point['content']}")
-            for source in point["sources"]:
+            for source in point.get("sources", []):
                 st.caption(source)
 
 
@@ -164,6 +166,36 @@ def stream_reply(
 
 def select_session(session_id: str):
     st.session_state["selected_session_id"] = session_id
+    # Dropping the cached screen makes the page load the session's history from the backend again
+    st.session_state.setdefault("session_messages", {}).pop(session_id, None)
+
+
+def history_message(detail: dict) -> dict:
+    """Turns a /get-session-detail entry into the message shape this page renders."""
+    if detail["msg_type"] == "human-message":
+        return {"role": "user", "content": detail["content"]}
+    # The agent's answers are its structured response as JSON; anything else is shown as plain text
+    try:
+        result = json.loads(detail["content"])
+    except ValueError:
+        result = None
+    if isinstance(result, dict) and "description" in result:
+        result.setdefault("sub_points", [])
+        return {"role": "assistant", "result": result}
+    return {"role": "assistant", "content": detail["content"]}
+
+
+def load_session_history(token: str, session_id: str) -> list[dict]:
+    """Returns the session's messages, fetching them from the backend if this page doesn't have them yet."""
+    session_messages = st.session_state.setdefault("session_messages", {})
+    if session_id not in session_messages:
+        details, error = get_session_detail(token, session_id)
+        if error:
+            st.error(f"Could not load this session's messages: {error}")
+            # Not cached, so the next rerun tries again
+            return []
+        session_messages[session_id] = [history_message(detail) for detail in details]
+    return session_messages[session_id]
 
 
 def forget_session(session_id: str):
@@ -334,10 +366,9 @@ chat_history = st.container(
 with st.container():
     question = st.chat_input("Ask a question")
 
-# Each session keeps its own screen; like before, these are lost on a page refresh
-messages = st.session_state.setdefault("session_messages", {}).setdefault(
-    selected_session_id, []
-)
+# Each session keeps its own screen, loaded from the backend when the session is selected or the page refreshes
+with chat_history:
+    messages = load_session_history(token, selected_session_id)
 # Holds every question's events in order, oldest first, with a marker where each question starts
 agent_events = st.session_state.setdefault("session_agent_events", {}).setdefault(
     selected_session_id, []

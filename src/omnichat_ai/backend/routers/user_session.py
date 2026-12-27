@@ -2,15 +2,16 @@ import uuid
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest, UserResponse,
+from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest, UserResponse, UserSessionDetailResponse,
                                      UserSessionRequest, UserSessionResponse)
 from omnichat_ai.backend.model.model import UserSession
 from omnichat_ai.backend.service.user_session_service import \
     user_session_service_dependency
 from omnichat_ai.backend.util import util
-
+from omnichat_ai.backend import database
 user_session_router = APIRouter()
 
 
@@ -78,3 +79,22 @@ async def delete_user_session(
     else:
         response.status_code = HTTPStatus.NOT_FOUND
         return UserResponse(message="User Failed to Delete, Retry")
+
+@user_session_router.get("/get-session-detail")
+async def get_session_detail(user_id: util.token_dependency,
+                             session_id: uuid.UUID,
+                             user_session_Service: user_session_service_dependency,
+                             request: Request):
+    user_Session=user_session_Service.get_user_session(user_id,session_id)
+    result : list[UserSessionDetailResponse]= []
+    if user_Session:
+        config = {"configurable": {"thread_id": str(session_id)}}
+        state= request.app.state.agent.get_state(config)
+        message_list=state.values.get("messages",[])
+
+        for msg in message_list:
+            if (isinstance(msg,AIMessage) or isinstance(msg,HumanMessage)) and msg.text:
+                msg_type = "ai-message" if  isinstance(msg,AIMessage) else "human-message"
+                result.append(UserSessionDetailResponse(msg_type=msg_type,content=msg.text))
+
+    return result

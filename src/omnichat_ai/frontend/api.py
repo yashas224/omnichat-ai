@@ -83,7 +83,7 @@ def auth_headers(token: str) -> dict:
 
 def chat_headers(token: str, session_id: str) -> dict:
     # Every /chat call says which of the user's sessions it belongs to
-    return auth_headers(token) | {"session_id": str(session_id)}
+    return auth_headers(token) | {"session-id": str(session_id)}
 
 
 def session_request(
@@ -126,6 +126,14 @@ def create_session(token: str, name: str) -> tuple[dict | None, str | None]:
 
 def delete_session(token: str, session_id: str) -> str | None:
     return session_request("DELETE", str(session_id), token)[1]
+
+
+def get_session_detail(token: str, session_id: str) -> tuple[list[dict] | None, str | None]:
+    """Returns the session's messages, oldest first, otherwise the message to show the user."""
+    response, error = session_request(
+        "GET", "get-session-detail", token, params={"session_id": str(session_id)}
+    )
+    return (None, error) if error else (response.json(), None)
 
 
 def stream_backend(flow: str, token: str, session_id: str, user_query: str):

@@ -4,8 +4,9 @@ import unicodedata
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Header, Path, Request
 from fastapi.responses import StreamingResponse
+from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
 from omnichat_ai.agent.graph import agent
@@ -26,9 +27,10 @@ async def root(
     flow: Annotated[str, Path(title="Agent Flow selected")],
     user_id: util.token_dependency,
     request: Request,
+    session_id : Annotated[str | None, Header()]
 ):
     config = {
-        "configurable": {"thread_id": str(user_id)},
+        "configurable": {"thread_id": str(session_id)},
         "metadata": {"user_id": user_id},
         "callbacks": [callback],
     }
@@ -37,7 +39,7 @@ async def root(
     def event_stream():
         # subgraphs=True because the LLM calls happen inside qa_agent, a nested graph
         for part in request.app.state.agent.stream(
-            {"messages": [req.user_query]},
+            {"messages": [HumanMessage(content=req.user_query)]},
             config=config,
             stream_mode=["custom", "messages"],
             version="v2",
@@ -55,11 +57,14 @@ async def root(
 
 
 @chat_router.delete("/", status_code=204)
-async def clear_chat(user_id: util.token_dependency, request: Request):
+async def clear_chat(user_id: util.token_dependency
+                     , request: Request
+                     ,session_id : Annotated[str | None, Header()]):
     # Removes the conversation the agent remembers for this user, including the nested qa_agent's
-    request.app.state.agent.checkpointer.delete_thread(str(user_id))
+    request.app.state.agent.checkpointer.delete_thread(str(session_id))
 
 
+# user metrics
 @chat_router.get("/metrics/")
 async def metrics(user_id: util.token_dependency):
     return callback.get_metrics(user_id)
