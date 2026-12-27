@@ -5,6 +5,8 @@ from sqlmodel import select
 
 from omnichat_ai.backend.database import sessionDependency
 from omnichat_ai.backend.model.model import User
+
+
 class UserRepo:
     def __init__(self, session: sessionDependency):
         self.session = session

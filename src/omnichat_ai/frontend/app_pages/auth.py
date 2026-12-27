@@ -6,8 +6,15 @@ st.title("OmniChat AI")
 login_tab, signup_tab = st.tabs(["Log in", "Sign up"])
 
 with login_tab, st.form("login_form"):
-    user_id = st.text_input("User ID", key="login_user_id", autocomplete="username").strip()
-    password = st.text_input("Password", type="password", key="login_password", autocomplete="current-password")
+    user_id = st.text_input(
+        "User ID", key="login_user_id", autocomplete="username"
+    ).strip()
+    password = st.text_input(
+        "Password",
+        type="password",
+        key="login_password",
+        autocomplete="current-password",
+    )
     if st.form_submit_button("Log in", type="primary", width="stretch"):
         if not user_id or not password:
             st.error("Enter your user ID and password.")
@@ -25,12 +32,21 @@ with login_tab, st.form("login_form"):
                 st.rerun()
 
 with signup_tab, st.form("signup_form"):
-    new_user_id = st.text_input("User ID", key="signup_user_id", help=api.USER_ID_RULES, autocomplete="username").strip()
+    new_user_id = st.text_input(
+        "User ID", key="signup_user_id", help=api.USER_ID_RULES, autocomplete="username"
+    ).strip()
     new_password = st.text_input(
-        "Password", type="password", key="signup_password", help=api.PASSWORD_RULES, autocomplete="new-password"
+        "Password",
+        type="password",
+        key="signup_password",
+        help=api.PASSWORD_RULES,
+        autocomplete="new-password",
     )
     confirmed_password = st.text_input(
-        "Confirm password", type="password", key="signup_confirm_password", autocomplete="new-password"
+        "Confirm password",
+        type="password",
+        key="signup_confirm_password",
+        autocomplete="new-password",
     )
     if st.form_submit_button("Sign up", type="primary", width="stretch"):
         if not new_user_id or not new_password:

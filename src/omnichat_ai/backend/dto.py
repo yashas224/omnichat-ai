@@ -1,7 +1,8 @@
 import re
-from typing import Annotated
 import uuid
 from datetime import datetime
+from typing import Annotated
+
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
 

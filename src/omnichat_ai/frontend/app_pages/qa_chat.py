@@ -7,14 +7,9 @@ import streamlit as st
 from langchain_core.utils.json import parse_partial_json
 
 from omnichat_ai.frontend import session
-from omnichat_ai.frontend.api import (
-    clear_backend_chat,
-    create_session,
-    delete_session,
-    get_metrics,
-    get_sessions,
-    stream_backend,
-)
+from omnichat_ai.frontend.api import (clear_backend_chat, create_session,
+                                      delete_session, get_metrics,
+                                      get_sessions, stream_backend)
 
 QA_CHAT = "QA Chat"
 DOCUMENT_QA_CHAT = "Document QA Chat"
@@ -100,7 +95,9 @@ def render_message(message: dict):
     elif "error" in message:
         st.error(message["error"])
     elif message["result"] is None:
-        st.warning("This question could not be processed. Please rephrase it and try again.")
+        st.warning(
+            "This question could not be processed. Please rephrase it and try again."
+        )
     else:
         st.markdown(message["result"]["description"])
         for point in message["result"]["sub_points"]:
@@ -117,7 +114,11 @@ def format_partial_answer(text: str):
         return text
     if not isinstance(answer, dict):
         return text
-    points = [f"- {point['content']}" for point in answer.get("sub_points", []) if point.get("content")]
+    points = [
+        f"- {point['content']}"
+        for point in answer.get("sub_points", [])
+        if point.get("content")
+    ]
     return "\n".join([answer.get("description", ""), "", *points])
 
 
@@ -130,7 +131,9 @@ def render_agent_event(event: dict):
         st.markdown(update)
 
 
-def stream_reply(flow: str, token: str, session_id: str, user_query: str, events: list, state_panel):
+def stream_reply(
+    flow: str, token: str, session_id: str, user_query: str, events: list, state_panel
+):
     answer_placeholder = st.empty()
     answer_placeholder.caption("Thinking...")
     answer_id = None
@@ -166,7 +169,9 @@ def select_session(session_id: str):
 def forget_session(session_id: str):
     """Drops everything this page keeps for a session that no longer exists."""
     st.session_state["chat_sessions"] = [
-        chat_session for chat_session in st.session_state["chat_sessions"] if chat_session["session_id"] != session_id
+        chat_session
+        for chat_session in st.session_state["chat_sessions"]
+        if chat_session["session_id"] != session_id
     ]
     st.session_state.setdefault("session_messages", {}).pop(session_id, None)
     st.session_state.setdefault("session_agent_events", {}).pop(session_id, None)
@@ -194,6 +199,37 @@ def render_add_session(token: str):
             st.rerun()
 
 
+def request_delete(chat_session: dict):
+    st.session_state["pending_delete"] = chat_session
+
+
+def cancel_delete():
+    st.session_state.pop("pending_delete", None)
+
+
+# Kept open by "pending_delete" rather than by the trash button's click, so it doesn't depend on how Streamlit reruns
+@st.dialog("Delete session?", icon=":material/delete:", on_dismiss=cancel_delete)
+def confirm_delete_session(token: str, chat_session: dict):
+    st.markdown(
+        f"**{plain_label(chat_session['session_name'])}** will be deleted. This can't be undone."
+    )
+    cancel_column, delete_column = st.columns(2)
+    if cancel_column.button("Cancel", width="stretch"):
+        cancel_delete()
+        st.rerun()
+    if delete_column.button(
+        "Delete", type="primary", icon=":material/delete:", width="stretch"
+    ):
+        error = delete_session(token, chat_session["session_id"])
+        if error:
+            st.error(f"Could not delete the session: {error}")
+            return
+        forget_session(chat_session["session_id"])
+        cancel_delete()
+        # A full rerun closes the dialog and redraws the session list without this session
+        st.rerun()
+
+
 def render_session_list(token: str, selected_id: str | None):
     chat_sessions = st.session_state["chat_sessions"]
     if not chat_sessions:
@@ -201,7 +237,9 @@ def render_session_list(token: str, selected_id: str | None):
         return
     for chat_session in chat_sessions:
         session_id = chat_session["session_id"]
-        name_column, delete_column = st.columns([5, 1], vertical_alignment="center", gap="xsmall")
+        name_column, delete_column = st.columns(
+            [5, 1], vertical_alignment="center", gap="xsmall"
+        )
         name_column.button(
             plain_label(chat_session["session_name"]),
             key=f"select_{session_id}",
@@ -210,15 +248,17 @@ def render_session_list(token: str, selected_id: str | None):
             on_click=select_session,
             args=(session_id,),
         )
-        if delete_column.button(
-            "", icon=":material/delete:", key=f"delete_{session_id}", help="Delete this session", type="tertiary"
-        ):
-            error = delete_session(token, session_id)
-            if error:
-                st.error(f"Could not delete the session: {error}")
-            else:
-                forget_session(session_id)
-                st.rerun()
+        delete_column.button(
+            "",
+            icon=":material/delete:",
+            key=f"delete_{session_id}",
+            help="Delete this session",
+            type="tertiary",
+            on_click=request_delete,
+            args=(chat_session,),
+        )
+    if pending_delete := st.session_state.get("pending_delete"):
+        confirm_delete_session(token, pending_delete)
 
 
 def render_session_details(chat_session: dict):
@@ -262,7 +302,10 @@ selected_session = next(
 )
 if selected_session is None:
     st.title("OmniChat AI")
-    st.info("Create a session or pick one on the left to start chatting.", icon=":material/forum:")
+    st.info(
+        "Create a session or pick one on the left to start chatting.",
+        icon=":material/forum:",
+    )
     st.stop()
 
 with st.sidebar:
@@ -284,15 +327,21 @@ with st.sidebar:
 render_chat_styles()
 st.title(plain_label(selected_session["session_name"]))
 
-chat_history = st.container(height=CHAT_HEIGHT_PIXELS, autoscroll=True, key="chat_history")
+chat_history = st.container(
+    height=CHAT_HEIGHT_PIXELS, autoscroll=True, key="chat_history"
+)
 # Inside the main area instead of pinned to the page, so it stays as wide as the messages above it
 with st.container():
     question = st.chat_input("Ask a question")
 
 # Each session keeps its own screen; like before, these are lost on a page refresh
-messages = st.session_state.setdefault("session_messages", {}).setdefault(selected_session_id, [])
+messages = st.session_state.setdefault("session_messages", {}).setdefault(
+    selected_session_id, []
+)
 # Holds every question's events in order, oldest first, with a marker where each question starts
-agent_events = st.session_state.setdefault("session_agent_events", {}).setdefault(selected_session_id, [])
+agent_events = st.session_state.setdefault("session_agent_events", {}).setdefault(
+    selected_session_id, []
+)
 if clear_history_clicked:
     try:
         clear_backend_chat(token, selected_session_id)
@@ -307,7 +356,9 @@ if question:
 
 with st.container(key="agent_panel"):
     render_session_details(selected_session)
-    state_panel = st.container(height=CHAT_HEIGHT_PIXELS, autoscroll=True, border=False, key="agent_state")
+    state_panel = st.container(
+        height=CHAT_HEIGHT_PIXELS, autoscroll=True, border=False, key="agent_state"
+    )
 with state_panel:
     for agent_event in agent_events:
         render_agent_event(agent_event)
@@ -325,10 +376,20 @@ with chat_history:
 
         with st.chat_message("assistant"):
             try:
-                result = stream_reply(FLOWS[selected_mode], token, selected_session_id, question, agent_events, state_panel)
+                result = stream_reply(
+                    FLOWS[selected_mode],
+                    token,
+                    selected_session_id,
+                    question,
+                    agent_events,
+                    state_panel,
+                )
                 reply = {"role": "assistant", "result": result}
             except requests.RequestException as error:
-                reply = {"role": "assistant", "error": f"Could not get an answer from the backend: {error}"}
+                reply = {
+                    "role": "assistant",
+                    "error": f"Could not get an answer from the backend: {error}",
+                }
             messages.append(reply)
             render_message(reply)
 

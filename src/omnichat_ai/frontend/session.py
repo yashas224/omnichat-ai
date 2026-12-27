@@ -38,7 +38,9 @@ def sync_cookie():
         token = st.session_state["access_token"]
         script = f"document.cookie = '{TOKEN_COOKIE}={token}; path=/; max-age={TOKEN_SECONDS}; samesite=strict';"
     elif st.session_state.pop("delete_cookie", False):
-        script = f"document.cookie = '{TOKEN_COOKIE}=; path=/; max-age=0; samesite=strict';"
+        script = (
+            f"document.cookie = '{TOKEN_COOKIE}=; path=/; max-age=0; samesite=strict';"
+        )
     else:
         return
     # Streamlit can only read cookies, so the browser has to write them

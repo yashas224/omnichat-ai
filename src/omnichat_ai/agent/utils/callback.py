@@ -1,6 +1,7 @@
-
 import time
+
 from langchain_core.callbacks import BaseCallbackHandler
+
 
 def new_metrics():
     return {
@@ -11,7 +12,10 @@ def new_metrics():
         "completed_llm_calls": 0,
     }
 
-metric_db= {}
+
+metric_db = {}
+
+
 class AgentMetricsCallback(BaseCallbackHandler):
 
     def __init__(self):
@@ -33,10 +37,7 @@ class AgentMetricsCallback(BaseCallbackHandler):
     def on_llm_end(self, response, run_id, **kwargs):
         start, user_id = self.llm_calls.pop(run_id, (None, "unknown"))
 
-        latency = (
-            time.perf_counter() - start
-            if start is not None else 0.0
-        )
+        latency = time.perf_counter() - start if start is not None else 0.0
 
         usage = {}
 
@@ -45,26 +46,18 @@ class AgentMetricsCallback(BaseCallbackHandler):
             usage = getattr(message, "usage_metadata", None) or {}
 
         if not usage:
-            usage = (response.llm_output or {}).get(
-                "token_usage", {}
-            )
+            usage = (response.llm_output or {}).get("token_usage", {})
 
-        input_tokens = usage.get(
-            "input_tokens", usage.get("prompt_tokens", 0)
-        )
-        output_tokens = usage.get(
-            "output_tokens", usage.get("completion_tokens", 0)
-        )
-        total_tokens = usage.get(
-            "total_tokens", input_tokens + output_tokens
-        )
+        input_tokens = usage.get("input_tokens", usage.get("prompt_tokens", 0))
+        output_tokens = usage.get("output_tokens", usage.get("completion_tokens", 0))
+        total_tokens = usage.get("total_tokens", input_tokens + output_tokens)
 
         metrics = metric_db.setdefault(user_id, new_metrics())
         metrics["total_tokens"] += total_tokens
         metrics["completed_llm_calls"] += 1
-        metrics["average_latency"] += (
-            latency - metrics["average_latency"]
-        ) / metrics["completed_llm_calls"]
+        metrics["average_latency"] += (latency - metrics["average_latency"]) / metrics[
+            "completed_llm_calls"
+        ]
 
         print("\n--- LLM CALL METRICS ---")
         print(f"User         : {user_id}")
@@ -91,4 +84,5 @@ class AgentMetricsCallback(BaseCallbackHandler):
             "total_llm_calls": metrics["total_llm_calls"],
         }
 
-callback=AgentMetricsCallback()
+
+callback = AgentMetricsCallback()
