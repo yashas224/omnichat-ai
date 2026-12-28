@@ -10,7 +10,7 @@ from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest, UserResponse, 
 from omnichat_ai.backend.model.model import UserSession
 from omnichat_ai.backend.service.user_session_service import \
     user_session_service_dependency
-from omnichat_ai.backend.util import util
+from omnichat_ai.backend.dependencies import token_dependency
 from omnichat_ai.backend import database
 user_session_router = APIRouter()
 
@@ -19,7 +19,7 @@ user_session_router = APIRouter()
 async def create_user_session(
     userSessionRes: UserSessionRequest,
     user_session_Service: user_session_service_dependency,
-    user_id: util.token_dependency,
+    user_id: token_dependency,
     response: Response,
 ):
     user_session: UserSession = user_session_Service.add_user_session(
@@ -43,7 +43,7 @@ async def create_user_session(
 @user_session_router.get("/get-all")
 async def get_user_sessions(
     user_session_Service: user_session_service_dependency,
-    user_id: util.token_dependency,
+    user_id: token_dependency,
     response: Response,
 ):
     user_sessions: list[UserSession] = user_session_Service.get_all_user_sessions(
@@ -68,7 +68,7 @@ async def get_user_sessions(
 async def delete_user_session(
     session_id: uuid.UUID,
     user_session_Service: user_session_service_dependency,
-    user_id: util.token_dependency,
+    user_id: token_dependency,
     response: Response,
 ):
     user_session: UserSession = user_session_Service.delete_user_session(
@@ -81,7 +81,7 @@ async def delete_user_session(
         return UserResponse(message="User Failed to Delete, Retry")
 
 @user_session_router.get("/get-session-detail")
-async def get_session_detail(user_id: util.token_dependency,
+async def get_session_detail(user_id: token_dependency,
                              session_id: uuid.UUID,
                              user_session_Service: user_session_service_dependency,
                              request: Request):

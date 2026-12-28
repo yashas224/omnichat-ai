@@ -10,10 +10,6 @@ from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 
-load_dotenv()
-SECRET_KEY = os.getenv("SECRET_KEY")
-ALGORITHM = "HS256"
-
 password_hash = PasswordHash.recommended()
 
 
@@ -34,18 +30,3 @@ def create_access_token(user_id: int, role: str) -> str:
         "exp": now + datetime.timedelta(minutes=15),
     }
     return jwt.encode(claims, SECRET_KEY, algorithm=ALGORITHM)
-
-
-def get_current_user(
-    creds: HTTPAuthorizationCredentials = Depends(HTTPBearer()),
-) -> dict:
-    try:
-        payload = jwt.decode(creds.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token expired")
-    except jwt.InvalidTokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
-    return str(payload["sub"])
-
-
-token_dependency = Annotated[str, Depends(get_current_user)]

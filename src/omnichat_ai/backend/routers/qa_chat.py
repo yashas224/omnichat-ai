@@ -11,8 +11,8 @@ from pydantic import BaseModel
 
 from omnichat_ai.agent.graph import agent
 from omnichat_ai.agent.utils.callback import callback
+from omnichat_ai.backend.dependencies import token_dependency, valid_session_dependency
 from omnichat_ai.backend.dto import QARequest
-from omnichat_ai.backend.util import util
 
 chat_router = APIRouter()
 
@@ -25,9 +25,9 @@ def to_jsonable(value):
 async def root(
     req: QARequest,
     flow: Annotated[str, Path(title="Agent Flow selected")],
-    user_id: util.token_dependency,
+    user_id: token_dependency,
     request: Request,
-    session_id : Annotated[str | None, Header()]
+    session_id: valid_session_dependency,
 ):
     config = {
         "configurable": {"thread_id": str(session_id)},
@@ -57,14 +57,14 @@ async def root(
 
 
 @chat_router.delete("/", status_code=204)
-async def clear_chat(user_id: util.token_dependency
-                     , request: Request
-                     ,session_id : Annotated[str | None, Header()]):
+async def clear_chat(
+    user_id: token_dependency, request: Request, session_id: valid_session_dependency
+):
     # Removes the conversation the agent remembers for this user, including the nested qa_agent's
     request.app.state.agent.checkpointer.delete_thread(str(session_id))
 
 
 # user metrics
 @chat_router.get("/metrics/")
-async def metrics(user_id: util.token_dependency):
+async def metrics(user_id: token_dependency):
     return callback.get_metrics(user_id)
