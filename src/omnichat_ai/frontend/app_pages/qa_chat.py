@@ -38,13 +38,16 @@ def format_time(value: str) -> str:
     return datetime.fromisoformat(value).astimezone(zone).strftime(TIME_FORMAT)
 
 
-def render_metrics(token: str, session_id: str):
+def render_metrics(token: str):
     st.subheader("LLM Metrics")
-    try:
-        metrics = get_metrics(token, session_id)
-    except requests.RequestException:
-        st.caption("Metrics are unavailable.")
-        return
+    # Login fetches them once; every later run fetches them again so they include new questions
+    metrics = st.session_state.pop("metrics", None)
+    if metrics is None:
+        try:
+            metrics = get_metrics(token)
+        except requests.RequestException:
+            st.caption("Metrics are unavailable.")
+            return
     tokens_column, latency_column = st.columns(2)
     calls_column, errors_column = st.columns(2)
     tokens_column.metric("Total Tokens", f"{metrics['total_tokens']:,}")
@@ -333,6 +336,10 @@ selected_session = next(
     None,
 )
 if selected_session is None:
+    # Shown before any session is opened, so the numbers fetched at login appear straight away
+    with st.sidebar:
+        st.divider()
+        render_metrics(token)
     st.title("OmniChat AI")
     st.info(
         "Create a session or pick one on the left to start chatting.",
@@ -426,4 +433,4 @@ with chat_history:
 
 # Rendered last so the numbers include the question answered in this run
 with metrics_section:
-    render_metrics(token, selected_session_id)
+    render_metrics(token)

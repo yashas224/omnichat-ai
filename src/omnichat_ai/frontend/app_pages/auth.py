@@ -1,3 +1,4 @@
+import requests
 import streamlit as st
 
 from omnichat_ai.frontend import api, session
@@ -28,6 +29,11 @@ with login_tab, st.form("login_form"):
                 # On failure the chat page tries again and shows the error there
                 if not error:
                     st.session_state["chat_sessions"] = chat_sessions
+                # Same here: on failure the chat page fetches the metrics itself
+                try:
+                    st.session_state["metrics"] = api.get_metrics(token)
+                except requests.RequestException:
+                    pass
                 # app.py now registers the chat page instead of this one
                 st.rerun()
 

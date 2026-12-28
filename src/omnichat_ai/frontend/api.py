@@ -163,10 +163,11 @@ def clear_backend_chat(token: str, session_id: str):
     response.raise_for_status()
 
 
-def get_metrics(token: str, session_id: str):
+def get_metrics(token: str):
+    # Metrics are per user, so unlike the other /chat calls this one needs no session
     response = requests.get(
         f"{BACKEND_URL}/chat/metrics/",
-        headers=chat_headers(token, session_id),
+        headers=auth_headers(token),
         timeout=METRICS_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
