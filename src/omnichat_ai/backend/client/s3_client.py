@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from fastapi import Depends, UploadFile
 from mypy_boto3_s3.client import S3Client
 
-BUCKET = "omni_chat_attachments"
+BUCKET = "omni-chat-attachments"
 
 s3 : S3Client= boto3.client(
     "s3",
