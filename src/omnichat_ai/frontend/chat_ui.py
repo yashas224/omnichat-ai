@@ -20,8 +20,8 @@ from omnichat_ai.frontend.api import (
     stream_backend,
 )
 
-QA_CHAT = "QA Chat"
-DOCUMENT_QA_CHAT = "Document QA Chat"
+QA_CHAT = "qa_chat"
+DOCUMENT_QA_CHAT = "document_qa_chat"
 
 FLOWS = {QA_CHAT: "qa_chat", DOCUMENT_QA_CHAT: "document_qa_chat"}
 CHAT_HEIGHT_PIXELS = 600

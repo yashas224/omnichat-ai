@@ -39,7 +39,7 @@ async def root(
     def event_stream():
         # subgraphs=True because the LLM calls happen inside qa_agent, a nested graph
         for part in request.app.state.agent.stream(
-            {"messages": [HumanMessage(content=req.user_query)]},
+            {"messages": [HumanMessage(content=req.user_query)],"flow":flow},
             config=config,
             stream_mode=["custom", "messages"],
             version="v2",

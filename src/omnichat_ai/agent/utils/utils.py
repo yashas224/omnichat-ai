@@ -7,7 +7,8 @@ from pydantic import BaseModel
 from omnichat_ai.agent.utils.dto import AgentRunMetrics
 
 MAX_LENGTH = 5000
-
+QA_CHAT = "qa_chat"
+DOCUMENT_QA_CHAT = "document_qa_chat"
 
 def basic_sanitize(query: str):
     if not isinstance(query, str):
