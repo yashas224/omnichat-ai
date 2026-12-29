@@ -30,7 +30,9 @@ services:
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
       S3_BUCKET: omni_chat_attachments       
     ports:
-      - "127.0.0.1:8333:8333"     # S3 API
+      - "127.0.0.1:8333:8333"   # S3 API
+      - "127.0.0.1:8888:8888"     # filer UI
+      - "127.0.0.1:23646:23646"   # admin UI, if it's running   
     volumes:
       - seaweed_data:/data
 volumes:
