@@ -2,8 +2,8 @@ from typing import Any
 import uuid
 from datetime import datetime, timezone
 
-from langchain_core.runnables import AddableDict
 from sqlalchemy import JSON, Column, DateTime, func, text
+from sqlalchemy.ext.mutable import MutableDict
 from sqlmodel import Field, SQLModel
 
 
@@ -41,7 +41,7 @@ class UserSession(SQLModel, table=True):
     
     session_metadata: dict[str, Any] = Field(
         default_factory=dict,
-        sa_column=Column("metadata", AddableDict.as_mutable(JSON), nullable=False,
+        sa_column=Column("metadata", MutableDict.as_mutable(JSON), nullable=False,
                         server_default=text("'{}'::jsonb")),
     )
 
