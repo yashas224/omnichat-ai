@@ -86,21 +86,27 @@ def chat_headers(token: str, session_id: str) -> dict:
     return auth_headers(token) | {"session-id": str(session_id)}
 
 
-def session_request(
-    method: str, path: str, token: str, **kwargs
+def authorized_request(
+    method: str, path: str, token: str, timeout: int = AUTH_TIMEOUT_SECONDS, **kwargs
 ) -> tuple[requests.Response | None, str | None]:
     """Returns the response on success, otherwise the message to show the user."""
     try:
         response = requests.request(
             method,
-            f"{BACKEND_URL}/session/{path}",
+            f"{BACKEND_URL}/{path}",
             headers=auth_headers(token),
-            timeout=AUTH_TIMEOUT_SECONDS,
+            timeout=timeout,
             **kwargs,
         )
     except requests.RequestException:
         return None, UNREACHABLE_MESSAGE
     return (response, None) if response.ok else (None, error_message(response))
+
+
+def session_request(
+    method: str, path: str, token: str, **kwargs
+) -> tuple[requests.Response | None, str | None]:
+    return authorized_request(method, f"session/{path}", token, **kwargs)
 
 
 def get_sessions(token: str) -> tuple[list[dict] | None, str | None]:
@@ -132,6 +138,26 @@ def get_session_detail(token: str, session_id: str) -> tuple[list[dict] | None, 
     """Returns the session's messages, oldest first, otherwise the message to show the user."""
     response, error = session_request(
         "GET", "get-session-detail", token, params={"session_id": str(session_id)}
+    )
+    return (None, error) if error else (response.json(), None)
+
+
+def get_files(token: str) -> tuple[list[dict] | None, str | None]:
+    """Returns the user's uploaded files, otherwise the message to show the user."""
+    response, error = authorized_request("GET", "attachment/get-all/", token)
+    return (None, error) if error else (response.json(), None)
+
+
+def upload_file(
+    token: str, name: str, content: bytes, mime_type: str
+) -> tuple[dict | None, str | None]:
+    """Returns the stored file on success, otherwise the message to show the user."""
+    response, error = authorized_request(
+        "POST",
+        "attachment/upload/",
+        token,
+        timeout=REQUEST_TIMEOUT_SECONDS,
+        files={"file": (name, content, mime_type)},
     )
     return (None, error) if error else (response.json(), None)
 

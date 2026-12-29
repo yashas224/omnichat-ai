@@ -3,7 +3,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from omnichat_ai.frontend import session
+from omnichat_ai.frontend import chat_ui, session
 
 BACKGROUND_IMAGE = Path(__file__).parent / "assets" / "background.svg"
 
@@ -30,7 +30,13 @@ session.sync_cookie()
 
 # Only the page for the current login state is registered, so the chat page can't be opened while logged out
 if logged_in:
-    page = st.Page("app_pages/qa_chat.py", title="OmniChat AI", icon=":material/chat:")
+    # One page per chat mode; the sidebar's Chat Mode picks which one is registered
+    chat_page = (
+        "app_pages/document_qa_chat.py"
+        if chat_ui.chat_mode() == chat_ui.DOCUMENT_QA_CHAT
+        else "app_pages/qa_chat.py"
+    )
+    page = st.Page(chat_page, title="OmniChat AI", icon=":material/chat:")
 else:
     page = st.Page("app_pages/auth.py", title="OmniChat AI", icon=":material/login:")
 st.navigation([page]).run()
