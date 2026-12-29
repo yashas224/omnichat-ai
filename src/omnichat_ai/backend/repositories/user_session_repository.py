@@ -12,10 +12,11 @@ class UserSessionRepo:
     def __init__(self, session: sessionDependency):
         self.session = session
 
-    def get_by_userid(self, user_id: str) -> list[UserSession] | None:
+    def get_by_userid(self, user_id: str, agent_flow: str) -> list[UserSession] | None:
         return self.session.exec(
             select(UserSession)
             .where(UserSession.user_id == user_id)
+            .where(UserSession.agent_flow == agent_flow)
             .where(UserSession.is_deleted == False)
         ).all()
 

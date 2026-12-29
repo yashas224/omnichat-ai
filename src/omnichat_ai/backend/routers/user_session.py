@@ -2,7 +2,7 @@ import uuid
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest, UserResponse, UserSessionDetailResponse,
@@ -40,14 +40,15 @@ async def create_user_session(
         )
 
 
-@user_session_router.get("/get-all")
+@user_session_router.get("/{flow}/get-all/")
 async def get_user_sessions(
+    flow: Annotated[str, Path(title="Agent Flow selected")],
     user_session_Service: user_session_service_dependency,
     user_id: token_dependency,
     response: Response,
 ):
     user_sessions: list[UserSession] = user_session_Service.get_all_user_sessions(
-        user_id=user_id
+        user_id=user_id,agent_flow=flow
     )
     if user_sessions:
         response_list = [
@@ -64,15 +65,17 @@ async def get_user_sessions(
     return []
 
 
-@user_session_router.delete("/{session_id}")
+@user_session_router.delete("/{flow}/{session_id}")
 async def delete_user_session(
     session_id: uuid.UUID,
     user_session_Service: user_session_service_dependency,
     user_id: token_dependency,
     response: Response,
+    flow: Annotated[str, Path(title="Agent Flow selected")]
+
 ):
     user_session: UserSession = user_session_Service.delete_user_session(
-        user_id=user_id, session_id=session_id
+        user_id=user_id, session_id=session_id,agent_flow=flow
     )
     if user_session:
         response.status_code = HTTPStatus.NO_CONTENT
@@ -80,12 +83,14 @@ async def delete_user_session(
         response.status_code = HTTPStatus.NOT_FOUND
         return UserResponse(message="User Failed to Delete, Retry")
 
-@user_session_router.get("/get-session-detail")
+@user_session_router.get("/{flow}/get-session-detail/")
 async def get_session_detail(user_id: token_dependency,
                              session_id: uuid.UUID,
                              user_session_Service: user_session_service_dependency,
-                             request: Request):
-    user_Session=user_session_Service.get_user_session(user_id,session_id)
+                             request: Request,
+                             flow: Annotated[str, Path(title="Agent Flow selected")]
+):
+    user_Session=user_session_Service.get_user_session(user_id,session_id,flow)
     result : list[UserSessionDetailResponse]= []
     if user_Session:
         config = {"configurable": {"thread_id": str(session_id)}}

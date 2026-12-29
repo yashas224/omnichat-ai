@@ -56,7 +56,7 @@ async def root(
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
 
-@chat_router.delete("/", status_code=204)
+@chat_router.delete("/{flow}", status_code=204)
 async def clear_chat(
     user_id: token_dependency, request: Request, session_id: valid_session_dependency
 ):

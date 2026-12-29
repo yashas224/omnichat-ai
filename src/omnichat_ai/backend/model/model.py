@@ -45,6 +45,8 @@ class UserSession(SQLModel, table=True):
                         server_default=text("'{}'::jsonb")),
     )
 
+    agent_flow : str = Field(nullable=False, default="qa_chat")
+
 class Attachment(SQLModel, table=True):
     __tablename__ = "attachment"
 

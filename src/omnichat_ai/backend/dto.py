@@ -1,7 +1,7 @@
 import re
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
@@ -70,6 +70,7 @@ class UserResponse(BaseModel):
 
 class UserSessionRequest(BaseModel):
     session_name: str
+    flow : str = Field(Literal["qa_chat", "document_qa_chat"])
 
 
 class UserSessionResponse(BaseModel):
