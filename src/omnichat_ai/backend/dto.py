@@ -82,3 +82,7 @@ class UserSessionResponse(BaseModel):
 class UserSessionDetailResponse(BaseModel):
     content: str
     msg_type: str
+
+class AttachmentResponse(BaseModel):
+    file_name: str
+    file_id : uuid.UUID

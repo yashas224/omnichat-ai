@@ -1,0 +1,4 @@
+from langchain_core.vectorstores import VectorStoreRetriever
+from omnichat_ai.agent.vector_store.vector_store import quadrant_vector_store
+
+retriever: VectorStoreRetriever= quadrant_vector_store.as_retriever()

@@ -5,12 +5,35 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: omnichat
-      POSTGRES_PASSWORD: omnichat
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set this in .env}
       POSTGRES_DB: omnichat
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  qdrant:
+    image: qdrant/qdrant:v1.19.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6333:6333"   # REST API + dashboard
+      - "127.0.0.1:6334:6334"   # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53
+    restart: unless-stopped
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      S3_BUCKET: omni_chat_attachments       
+    ports:
+      - "127.0.0.1:8333:8333"     # S3 API
+    volumes:
+      - seaweed_data:/data
 volumes:
   postgres_data:
+  qdrant_data:
+  seaweed_data:

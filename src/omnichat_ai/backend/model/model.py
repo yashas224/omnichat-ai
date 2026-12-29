@@ -1,7 +1,9 @@
+from typing import Any
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, func
+from langchain_core.runnables import AddableDict
+from sqlalchemy import JSON, Column, DateTime, func, text
 from sqlmodel import Field, SQLModel
 
 
@@ -36,3 +38,17 @@ class UserSession(SQLModel, table=True):
     )
     is_deleted: bool = Field(default=False)
     deleted_at: datetime | None = Field(default=None)
+    
+    session_metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        sa_column=Column("metadata", AddableDict.as_mutable(JSON), nullable=False,
+                        server_default=text("'{}'::jsonb")),
+    )
+
+class Attachment(SQLModel, table=True):
+    __tablename__ = "attachment"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_id: int | None = Field(default=None, foreign_key="users.id")
+    file_name: str = Field(max_length=20)
+    s3_key: str = Field(max_length=1024, unique=True)

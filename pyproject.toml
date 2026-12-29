@@ -9,13 +9,17 @@ authors = [
 requires-python = ">=3.13"
 dependencies = [
     "black>=26.10.1",
+    "boto3>=1.45.9",
     "dotenv>=0.9.9",
     "fastapi[standard]>=0.162.0",
     "isort>=9.0.2",
     "langchain-core>=1.7.3",
+    "langchain-docling>=3.0.0",
     "langchain-google-genai>=4.4.2",
     "langchain-openai>=1.7.3",
+    "langchain-qdrant>=1.2.0",
     "langchain-tavily>=0.2.18",
+    "langchain-text-splitters>=1.2.0",
     "openai>=3.42.0",
     "psycopg[binary]>=3.3.10",
     "pwdlib[argon2]>=0.4.2",
@@ -30,3 +34,8 @@ omnichat-ai = "omnichat_ai:main"
 [build-system]
 requires = ["uv_build>=0.13.1,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "boto3-stubs[s3]>=1.45.8",
+]
