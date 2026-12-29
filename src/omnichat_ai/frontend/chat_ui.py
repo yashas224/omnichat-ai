@@ -206,11 +206,11 @@ def history_message(detail: dict) -> dict:
     return {"role": "assistant", "content": detail["content"]}
 
 
-def load_session_history(token: str, session_id: str) -> list[dict]:
+def load_session_history(flow: str, token: str, session_id: str) -> list[dict]:
     """Returns the session's messages, fetching them from the backend if this page doesn't have them yet."""
     session_messages = st.session_state.setdefault("session_messages", {})
     if session_id not in session_messages:
-        details, error = get_session_detail(token, session_id)
+        details, error = get_session_detail(flow, token, session_id)
         if error:
             st.error(f"Could not load this session's messages: {error}")
             # Not cached, so the next rerun tries again
@@ -232,7 +232,7 @@ def forget_session(session_id: str):
         del st.session_state["selected_session_id"]
 
 
-def render_add_session(token: str):
+def render_add_session(flow: str, token: str):
     with (
         st.popover("Add session", icon=":material/add:", width="stretch"),
         st.form("add_session_form", clear_on_submit=True, border=False),
@@ -242,7 +242,7 @@ def render_add_session(token: str):
             if not name:
                 st.error("Enter a session name.")
                 return
-            created, error = create_session(token, name)
+            created, error = create_session(flow, token, name)
             if error:
                 st.error(error)
                 return
@@ -262,7 +262,7 @@ def cancel_delete():
 
 # Kept open by "pending_delete" rather than by the trash button's click, so it doesn't depend on how Streamlit reruns
 @st.dialog("Delete session?", icon=":material/delete:", on_dismiss=cancel_delete)
-def confirm_delete_session(token: str, chat_session: dict):
+def confirm_delete_session(flow: str, token: str, chat_session: dict):
     st.markdown(
         f"**{plain_label(chat_session['session_name'])}** will be deleted. This can't be undone."
     )
@@ -273,7 +273,7 @@ def confirm_delete_session(token: str, chat_session: dict):
     if delete_column.button(
         "Delete", type="primary", icon=":material/delete:", width="stretch"
     ):
-        error = delete_session(token, chat_session["session_id"])
+        error = delete_session(flow, token, chat_session["session_id"])
         if error:
             st.error(f"Could not delete the session: {error}")
             return
@@ -283,7 +283,7 @@ def confirm_delete_session(token: str, chat_session: dict):
         st.rerun()
 
 
-def render_session_list(token: str, selected_id: str | None):
+def render_session_list(flow: str, token: str, selected_id: str | None):
     chat_sessions = st.session_state["chat_sessions"]
     if not chat_sessions:
         st.caption("No sessions yet.")
@@ -311,7 +311,7 @@ def render_session_list(token: str, selected_id: str | None):
             args=(chat_session,),
         )
     if pending_delete := st.session_state.get("pending_delete"):
-        confirm_delete_session(token, pending_delete)
+        confirm_delete_session(flow, token, pending_delete)
 
 
 def render_session_details(chat_session: dict):
@@ -325,9 +325,17 @@ def chat_mode() -> str:
     return st.session_state.get("chat_mode", QA_CHAT)
 
 
+def chat_flow() -> str:
+    """The backend's name for the current chat mode."""
+    return FLOWS[chat_mode()]
+
+
 def remember_chat_mode():
     # Each mode is its own page and Streamlit drops widget values when the page changes, so keep a copy
     st.session_state["chat_mode"] = st.session_state["chat_mode_select"]
+    # Each mode has its own sessions, so close the open one and let the page load the new mode's list
+    for key in ("chat_sessions", "selected_session_id", "pending_delete"):
+        st.session_state.pop(key, None)
 
 
 def render_sidebar() -> ChatContext:
@@ -342,19 +350,29 @@ def render_sidebar() -> ChatContext:
         if st.button("Log out", icon=":material/logout:", width="stretch"):
             session.logout()
 
+        # Above the sessions because it decides which ones are listed
+        selected_mode = st.selectbox(
+            "Chat Mode",
+            options=list(FLOWS),
+            index=list(FLOWS).index(chat_mode()),
+            key="chat_mode_select",
+            on_change=remember_chat_mode,
+        )
+        flow = FLOWS[selected_mode]
+
         st.subheader("Sessions")
         # Login loads them, but after a page refresh the login comes back from the cookie and this page loads them
         if "chat_sessions" not in st.session_state:
-            loaded_sessions, load_error = get_sessions(token)
+            loaded_sessions, load_error = get_sessions(flow, token)
             if load_error:
                 st.error(f"Could not load your sessions: {load_error}")
                 st.button("Retry", icon=":material/refresh:", width="stretch")
                 st.stop()
             st.session_state["chat_sessions"] = loaded_sessions
 
-        render_add_session(token)
+        render_add_session(flow, token)
         selected_session_id = st.session_state.get("selected_session_id")
-        render_session_list(token, selected_session_id)
+        render_session_list(flow, token, selected_session_id)
 
     selected_session = next(
         (
@@ -378,13 +396,6 @@ def render_sidebar() -> ChatContext:
 
     with st.sidebar:
         st.divider()
-        selected_mode = st.selectbox(
-            "Chat Mode",
-            options=list(FLOWS),
-            index=list(FLOWS).index(chat_mode()),
-            key="chat_mode_select",
-            on_change=remember_chat_mode,
-        )
         clear_screen_clicked = st.button(
             "Clear Chat Screen",
             width="stretch",
@@ -401,7 +412,7 @@ def render_sidebar() -> ChatContext:
     return ChatContext(
         token=token,
         session=selected_session,
-        flow=FLOWS[selected_mode],
+        flow=flow,
         clear_screen_clicked=clear_screen_clicked,
         clear_history_clicked=clear_history_clicked,
         metrics_section=metrics_section,
@@ -427,14 +438,14 @@ def render_chat(context: ChatContext):
 
     # Each session keeps its own screen, loaded from the backend when the session is selected or the page refreshes
     with chat_history:
-        messages = load_session_history(token, selected_session_id)
+        messages = load_session_history(context.flow, token, selected_session_id)
     # Holds every question's events in order, oldest first, with a marker where each question starts
     agent_events = st.session_state.setdefault("session_agent_events", {}).setdefault(
         selected_session_id, []
     )
     if context.clear_history_clicked:
         try:
-            clear_backend_chat(token, selected_session_id)
+            clear_backend_chat(context.flow, token, selected_session_id)
             clear_screen_clicked = True
         except requests.RequestException as error:
             st.sidebar.error(f"Could not clear the chat history: {error}")

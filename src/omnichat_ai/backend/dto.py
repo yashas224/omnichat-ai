@@ -70,7 +70,7 @@ class UserResponse(BaseModel):
 
 class UserSessionRequest(BaseModel):
     session_name: str
-    flow : str = Field(Literal["qa_chat", "document_qa_chat"])
+    flow : Literal["qa_chat", "document_qa_chat"]
 
 
 class UserSessionResponse(BaseModel):

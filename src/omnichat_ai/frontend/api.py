@@ -109,9 +109,9 @@ def session_request(
     return authorized_request(method, f"session/{path}", token, **kwargs)
 
 
-def get_sessions(token: str) -> tuple[list[dict] | None, str | None]:
-    """Returns the user's sessions, newest first, otherwise the message to show the user."""
-    response, error = session_request("GET", "get-all", token)
+def get_sessions(flow: str, token: str) -> tuple[list[dict] | None, str | None]:
+    """Returns the user's sessions for this flow, newest first, otherwise the message to show the user."""
+    response, error = session_request("GET", f"{flow}/get-all/", token)
     if error:
         return None, error
     # ISO 8601 times from the same server sort correctly as text
@@ -125,19 +125,28 @@ def get_sessions(token: str) -> tuple[list[dict] | None, str | None]:
     )
 
 
-def create_session(token: str, name: str) -> tuple[dict | None, str | None]:
-    response, error = session_request("POST", "", token, json={"session_name": name})
+def create_session(
+    flow: str, token: str, name: str
+) -> tuple[dict | None, str | None]:
+    response, error = session_request(
+        "POST", "", token, json={"session_name": name, "flow": flow}
+    )
     return (None, error) if error else (response.json(), None)
 
 
-def delete_session(token: str, session_id: str) -> str | None:
-    return session_request("DELETE", str(session_id), token)[1]
+def delete_session(flow: str, token: str, session_id: str) -> str | None:
+    return session_request("DELETE", f"{flow}/{session_id}", token)[1]
 
 
-def get_session_detail(token: str, session_id: str) -> tuple[list[dict] | None, str | None]:
+def get_session_detail(
+    flow: str, token: str, session_id: str
+) -> tuple[list[dict] | None, str | None]:
     """Returns the session's messages, oldest first, otherwise the message to show the user."""
     response, error = session_request(
-        "GET", "get-session-detail", token, params={"session_id": str(session_id)}
+        "GET",
+        f"{flow}/get-session-detail/",
+        token,
+        params={"session_id": str(session_id)},
     )
     return (None, error) if error else (response.json(), None)
 
@@ -180,9 +189,9 @@ def stream_backend(flow: str, token: str, session_id: str, user_query: str):
             yield json.loads(payload)
 
 
-def clear_backend_chat(token: str, session_id: str):
+def clear_backend_chat(flow: str, token: str, session_id: str):
     response = requests.delete(
-        f"{BACKEND_URL}/chat/",
+        f"{BACKEND_URL}/chat/{flow}",
         headers=chat_headers(token, session_id),
         timeout=METRICS_TIMEOUT_SECONDS,
     )

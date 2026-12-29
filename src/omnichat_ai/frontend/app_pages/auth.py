@@ -1,7 +1,7 @@
 import requests
 import streamlit as st
 
-from omnichat_ai.frontend import api, session
+from omnichat_ai.frontend import api, chat_ui, session
 
 st.title("OmniChat AI")
 login_tab, signup_tab = st.tabs(["Log in", "Sign up"])
@@ -25,7 +25,9 @@ with login_tab, st.form("login_form"):
                 st.error(error)
             else:
                 session.start(user_id, token)
-                chat_sessions, error = api.get_sessions(token)
+                chat_sessions, error = api.get_sessions(
+                    chat_ui.chat_flow(), token
+                )
                 # On failure the chat page tries again and shows the error there
                 if not error:
                     st.session_state["chat_sessions"] = chat_sessions
