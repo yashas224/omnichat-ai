@@ -23,14 +23,14 @@ class UploadService():
         user: User = self.userRepo.get_by_userid(user_id)
 
         attach  : Attachment= self.attachment_repo.add(attachment=
-                                 Attachment(user_id=user.id,file_name=file_key,s3_key=file_key))
+                                 Attachment(user_id=user.id,file_name=file.filename,s3_key=file_key))
         return attach
 
     def get_all_files_per_user(self, user_id : int) -> list[AttachmentResponse]:
             user: User = self.userRepo.get_by_userid(user_id)
 
             attachments  : Attachment =self.attachment_repo.get_by_userid(user_id=user.id)
-            return [AttachmentResponse(attach.file_name,attach.id) for attach in attachments]
+            return [AttachmentResponse(file_name=attach.file_name,file_id=attach.id) for attach in attachments]
 
 
 upload_depedency= Annotated[UploadService, Depends()]

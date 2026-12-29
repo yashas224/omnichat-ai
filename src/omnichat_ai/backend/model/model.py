@@ -50,5 +50,5 @@ class Attachment(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: int | None = Field(default=None, foreign_key="users.id")
-    file_name: str = Field(max_length=20)
+    file_name: str = Field(max_length=255)
     s3_key: str = Field(max_length=1024, unique=True)
