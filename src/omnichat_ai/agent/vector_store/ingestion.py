@@ -30,6 +30,7 @@ def ingest_pdf_document(path: str, user_id  : str,file_id:  str, file_name: str)
         vector_store.quadrant_vector_store.add_documents(documents=documents)
     except Exception as ex:
         logger.exception("Ingestion failed for %s", file_id)
+        raise ex
 
 
 
