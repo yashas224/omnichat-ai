@@ -33,7 +33,8 @@ def validation_message(error: dict) -> str:
 
 def error_message(response: requests.Response) -> str:
     try:
-        body = response.json()
+        # Some error responses have a JSON null body
+        body = response.json() or {}
     except ValueError:
         body = {}
     if response.status_code == 422:
@@ -87,9 +88,17 @@ def chat_headers(token: str, session_id: str) -> dict:
 
 
 def authorized_request(
-    method: str, path: str, token: str, timeout: int = AUTH_TIMEOUT_SECONDS, **kwargs
+    method: str,
+    path: str,
+    token: str,
+    timeout: int = AUTH_TIMEOUT_SECONDS,
+    status_messages: dict[int, str] | None = None,
+    **kwargs,
 ) -> tuple[requests.Response | None, str | None]:
-    """Returns the response on success, otherwise the message to show the user."""
+    """Returns the response on success, otherwise the message to show the user.
+
+    status_messages gives the message for status codes the backend sends without one.
+    """
     try:
         response = requests.request(
             method,
@@ -100,7 +109,10 @@ def authorized_request(
         )
     except requests.RequestException:
         return None, UNREACHABLE_MESSAGE
-    return (response, None) if response.ok else (None, error_message(response))
+    if response.ok:
+        return response, None
+    message = (status_messages or {}).get(response.status_code)
+    return None, message or error_message(response)
 
 
 def session_request(
@@ -169,6 +181,27 @@ def upload_file(
         files={"file": (name, content, mime_type)},
     )
     return (None, error) if error else (response.json(), None)
+
+
+def retry_file(token: str, file_id: str) -> str | None:
+    """Starts the file's ingestion again. Returns the message to show the user if that failed."""
+    return authorized_request(
+        "PUT",
+        f"attachment/retry-ingestion/{file_id}",
+        token,
+        status_messages={
+            409: "This file can't be retried. It is either ready or has reached the retry limit."
+        },
+    )[1]
+
+
+def delete_file(token: str, file_id: str) -> str | None:
+    return authorized_request(
+        "DELETE",
+        f"attachment/{file_id}",
+        token,
+        status_messages={404: "This file no longer exists."},
+    )[1]
 
 
 def stream_backend(flow: str, token: str, session_id: str, user_query: str):
