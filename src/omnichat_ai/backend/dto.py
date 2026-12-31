@@ -5,6 +5,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, field_validator
 
+from omnichat_ai.backend.model.model import AttachmentStatus
+
 
 def _not_blank(v: str) -> str:
     if not v.strip():
@@ -87,3 +89,4 @@ class UserSessionDetailResponse(BaseModel):
 class AttachmentResponse(BaseModel):
     file_name: str
     file_id : uuid.UUID
+    status: AttachmentStatus

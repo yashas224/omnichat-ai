@@ -1,3 +1,4 @@
+from enum import Enum
 from typing import Any
 import uuid
 from datetime import datetime, timezone
@@ -47,6 +48,13 @@ class UserSession(SQLModel, table=True):
 
     agent_flow : str = Field(nullable=False, default="qa_chat")
 
+class AttachmentStatus(str, Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+    
 class Attachment(SQLModel, table=True):
     __tablename__ = "attachment"
 
@@ -54,3 +62,7 @@ class Attachment(SQLModel, table=True):
     user_id: int | None = Field(default=None, foreign_key="users.id")
     file_name: str = Field(max_length=255)
     s3_key: str = Field(max_length=1024, unique=True)
+    #  vectore store ingestion status
+    vs_ingestion_status: AttachmentStatus = Field(default=AttachmentStatus.PENDING,index=True)
+    vs_ingestion_attempts : int = Field(default=0)
+    is_deleted : bool = Field(default=False)

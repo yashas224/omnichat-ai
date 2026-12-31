@@ -38,3 +38,7 @@ def get_file(key: str) -> bytes | None:
 
 def download_file(key: str, dest: str) -> None:
     s3.download_file(BUCKET, key, dest)
+
+
+def delete_file(key: str) -> None:
+    s3.delete_object(Bucket=BUCKET,Key=key)

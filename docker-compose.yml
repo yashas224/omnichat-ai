@@ -20,7 +20,7 @@ services:
       - "127.0.0.1:6334:6334"   # gRPC
     volumes:
       - qdrant_data:/qdrant/storage
-
+# http://localhost:6333/dashboard#/welcome
 
   seaweedfs:
     image: chrislusf/seaweedfs:4.53
