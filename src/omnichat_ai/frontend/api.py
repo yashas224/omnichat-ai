@@ -165,7 +165,7 @@ def get_session_detail(
 
 def get_files(token: str) -> tuple[list[dict] | None, str | None]:
     """Returns the user's uploaded files, otherwise the message to show the user."""
-    response, error = authorized_request("GET", "attachment/get-all/", token)
+    response, error = authorized_request("GET", "attachment/get-all", token)
     return (None, error) if error else (response.json(), None)
 
 
@@ -175,7 +175,7 @@ def upload_file(
     """Returns the stored file on success, otherwise the message to show the user."""
     response, error = authorized_request(
         "POST",
-        "attachment/upload/",
+        "attachment/upload",
         token,
         timeout=REQUEST_TIMEOUT_SECONDS,
         files={"file": (name, content, mime_type)},
