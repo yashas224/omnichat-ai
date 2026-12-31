@@ -36,6 +36,8 @@ def retry_vs_ingestion( background_tasks: BackgroundTasks
                  , response: Response
                     ):
     if upload_dep.user_check(attachment_id,user_id) and upload_dep.is_retryable(attachment_id=attachment_id) :
+        # setting to processing before the background runs
+        upload_dep.mark_processing(attachment_id=attachment_id)
         background_tasks.add_task(vector_db_ingest,attachment_id=attachment_id)
     else:
         response.status_code=HTTPStatus.CONFLICT

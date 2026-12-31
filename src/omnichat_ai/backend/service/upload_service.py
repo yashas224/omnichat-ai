@@ -50,6 +50,11 @@ class UploadService():
                 attach.vs_ingestion_attempts < VECTOR_STORE_INGESTION_LIMIT
                 )
     
+    def mark_processing(self,attachment_id : uuid.UUID):
+        attach: Attachment=self.attachment_repo.get_by_id(attachment_id=attachment_id)
+        attach.vs_ingestion_status = AttachmentStatus.PROCESSING
+        self.attachment_repo.add(attach)
+
     def user_check(self,attachment_id : uuid.UUID, user_id : int):
         user: User = self.userRepo.get_by_userid(user_id)
         attach: Attachment=self.attachment_repo.get_by_id(attachment_id=attachment_id)
