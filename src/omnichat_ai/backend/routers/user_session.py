@@ -2,15 +2,15 @@ import uuid
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest, UserResponse, UserSessionDetailResponse,
+from omnichat_ai.backend.dto import (AttachmentResponse, DocAttachmentAddtionReqyest, DocAttachmentAddtionResponse, LoginRequest, SignUpRequest, UserResponse, UserSessionDetailResponse,
                                      UserSessionRequest, UserSessionResponse)
-from omnichat_ai.backend.model.model import UserSession
+from omnichat_ai.backend.model.model import Attachment, UserSession
 from omnichat_ai.backend.service.user_session_service import \
     user_session_service_dependency
-from omnichat_ai.backend.dependencies import token_dependency
+from omnichat_ai.backend.dependencies import token_dependency,valid_session_dependency
 from omnichat_ai.backend import database
 user_session_router = APIRouter()
 
@@ -65,7 +65,7 @@ async def get_user_sessions(
     return []
 
 
-@user_session_router.delete("/{flow}/{session_id}")
+@user_session_router.delete("/{flow}")
 async def delete_user_session(
     session_id: uuid.UUID,
     user_session_Service: user_session_service_dependency,
@@ -103,3 +103,43 @@ async def get_session_detail(user_id: token_dependency,
                 result.append(UserSessionDetailResponse(msg_type=msg_type,content=msg.text))
 
     return result
+
+
+@user_session_router.put("/{flow}/files")
+async def set_files(user_id: token_dependency,
+                             user_session_Service: user_session_service_dependency,
+                             session_id: valid_session_dependency,
+                             reqBody:DocAttachmentAddtionReqyest):
+
+    files_set: list[str]=user_session_Service.set_files(session_id=session_id,user_id=user_id,file_ids=reqBody.file_ids)
+    if len(files_set) ==0:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "Unable to complete the process")
+    else:
+        return DocAttachmentAddtionResponse(file_ids=files_set)
+
+
+@user_session_router.get("/{flow}/files")
+async def set_files(user_id: token_dependency,
+                             user_session_Service: user_session_service_dependency,
+                             session_id: valid_session_dependency,
+                             ):
+    valid_ttachments : list[Attachment]=user_session_Service.get_session_files(session_id=session_id,
+                                                                               user_id=user_id)
+    return [AttachmentResponse(
+                    file_name=attach.file_name,
+                    file_id=attach.id,
+                    status=attach.vs_ingestion_status) 
+                    for attach in valid_ttachments]
+
+@user_session_router.delete("/{flow}/files")
+async def set_files(user_id: token_dependency,
+                             user_session_Service: user_session_service_dependency,
+                             session_id: valid_session_dependency,
+                             reqBody:DocAttachmentAddtionReqyest,
+                             response: Response):
+
+    deleted: bool=user_session_Service.delete_file(session_id=session_id,user_id=user_id,file_id=reqBody.file_ids[0])
+    if not deleted:
+        response.status_code= HTTPStatus.BAD_REQUEST
+    else:
+        response.status_code = HTTPStatus.NO_CONTENT

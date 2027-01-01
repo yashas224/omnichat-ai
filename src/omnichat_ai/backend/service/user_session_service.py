@@ -8,19 +8,25 @@ from sqlmodel import select
 
 from omnichat_ai.backend.dto import (LoginRequest, SignUpRequest,
                                      UserSessionRequest)
-from omnichat_ai.backend.model.model import User, UserSession
+from omnichat_ai.backend.model.model import Attachment, User, UserSession
 from omnichat_ai.backend.repositories.user_repository import userRepoDependency
 from omnichat_ai.backend.repositories.user_session_repository import \
     userSessionRepoDependency
 from omnichat_ai.backend.util.util import hash_password, verify_password
+from omnichat_ai.backend.service.upload_service import upload_depedency
+from omnichat_ai.backend.repositories.attachment_repository import attachmentRepoDependency
 
 
 class UserSessionService:
     def __init__(
-        self, userSessonRepo: userSessionRepoDependency, userRepo: userRepoDependency
+        self, userSessonRepo: userSessionRepoDependency, userRepo: userRepoDependency,
+        uploadDepedency: upload_depedency
+        ,attachment_repo: attachmentRepoDependency
     ):
         self.userSessionRepo = userSessonRepo
         self.userRepo = userRepo
+        self.uploadDepedency=uploadDepedency
+        self.attachment_repo=attachment_repo
 
     def get_all_user_sessions(self, user_id: str,agent_flow: str):
         user: User = self.userRepo.get_by_userid(user_id=user_id)
@@ -67,5 +73,37 @@ class UserSessionService:
         except Exception as ex:
             return False
 
+    def set_files(self, user_id: str, session_id: uuid.UUID, file_ids: list[uuid.UUID]):
+        session: UserSession = self.userSessionRepo.get_by_sessionid(session_id=session_id)
+        metadata = session.session_metadata
+        old_file_ids_= metadata.get("files",[])
+        old_file_ids_valid= [str(file_id) for file_id in old_file_ids_ 
+                            if self.uploadDepedency.user_check(file_id,user_id)
+                              and self.uploadDepedency.is_usable(file_id)]
+        file_ids_valid= [str(file_id) for file_id in file_ids 
+                            if self.uploadDepedency.user_check(file_id,user_id)
+                              and self.uploadDepedency.is_usable(file_id)]
+        metadata["files"]= list(set(file_ids_valid +old_file_ids_valid))
+        self.userSessionRepo.add(session)
+        return file_ids_valid
 
+
+    def get_session_files(self, user_id: str, session_id: uuid.UUID):
+        session: UserSession = self.userSessionRepo.get_by_sessionid(session_id=session_id)
+        metadata = session.session_metadata
+        file_ids_valid= metadata.get("files",[])
+        valid_ttachments : list[Attachment]=[self.attachment_repo.get_by_id(file_id) 
+                                             for file_id in file_ids_valid
+                         if self.uploadDepedency.user_check(file_id,user_id)
+                            and self.uploadDepedency.is_usable(file_id) ]
+        return valid_ttachments
+
+    def delete_file(self, user_id: str, session_id: uuid.UUID, file_id: uuid.UUID):
+        session: UserSession = self.userSessionRepo.get_by_sessionid(session_id=session_id)
+        metadata = session.session_metadata
+        file_ids_valid= metadata.get("files",[])
+        metadata["files"]= [new_file_id for new_file_id in file_ids_valid if  new_file_id != str(file_id) ]
+        self.userSessionRepo.add(session)
+        return True
+    
 user_session_service_dependency = Annotated[UserSessionService, Depends()]

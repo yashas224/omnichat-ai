@@ -90,3 +90,11 @@ class AttachmentResponse(BaseModel):
     file_name: str
     file_id : uuid.UUID
     status: AttachmentStatus
+
+
+class DocAttachmentAddtionReqyest(BaseModel):
+    file_ids: list[uuid.UUID] = Field(min_length=1,max_length=5)
+
+
+class DocAttachmentAddtionResponse(BaseModel):
+    file_ids: list[str]

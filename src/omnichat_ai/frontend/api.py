@@ -147,7 +147,9 @@ def create_session(
 
 
 def delete_session(flow: str, token: str, session_id: str) -> str | None:
-    return session_request("DELETE", f"{flow}/{session_id}", token)[1]
+    return session_request(
+        "DELETE", flow, token, params={"session_id": str(session_id)}
+    )[1]
 
 
 def get_session_detail(

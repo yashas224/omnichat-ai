@@ -45,6 +45,7 @@ class UploadService():
             delete_file_chunks(str(attach.id))
             attach.is_deleted = True
             self.attachment_repo.add(attach)
+            
             return True
         else:
             return False
@@ -68,6 +69,12 @@ class UploadService():
         attach: Attachment=self.attachment_repo.get_by_id(attachment_id=attachment_id)
         return attach is not None and attach.user_id == user.id        
 
+    def is_usable(self,attachment_id : uuid.UUID):
+        attach: Attachment=self.attachment_repo.get_by_id(attachment_id=attachment_id)
+        return (attach is not None
+        and not attach.is_deleted
+        and attach.vs_ingestion_status == AttachmentStatus.READY
+        )
 
 
 
