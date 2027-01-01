@@ -11,7 +11,8 @@ from omnichat_ai.backend.repositories.attachment_repository import attachmentRep
 from omnichat_ai.backend.repositories.user_repository import userRepoDependency
 from omnichat_ai.agent.vector_store import ingestion
 from omnichat_ai.backend.client import s3_client
-
+from omnichat_ai.agent.vector_store import vector_store
+from omnichat_ai.agent.vector_store.vector_store import delete_file_chunks
 
 VECTOR_STORE_INGESTION_LIMIT=3
 class UploadService():
@@ -40,12 +41,19 @@ class UploadService():
     
     def delete_file(self,attachment_id : uuid.UUID):
         attach=self.attachment_repo.get_by_id(attachment_id=attachment_id)
-        attach.is_deleted = True
-        self.attachment_repo.add(attach)
+        if attach.vs_ingestion_status == AttachmentStatus.READY or attach.vs_ingestion_status == AttachmentStatus.FAILED :
+            delete_file_chunks(str(attach.id))
+            attach.is_deleted = True
+            self.attachment_repo.add(attach)
+            return True
+        else:
+            return False
+            
+
 
     def is_retryable(self,attachment_id : uuid.UUID):
         attach: Attachment=self.attachment_repo.get_by_id(attachment_id=attachment_id)
-        return (attach.vs_ingestion_status != AttachmentStatus.READY 
+        return (attach.vs_ingestion_status == AttachmentStatus.FAILED 
                 and
                 attach.vs_ingestion_attempts < VECTOR_STORE_INGESTION_LIMIT
                 )

@@ -48,8 +48,10 @@ def soft_delete_file(attachment_id: Annotated[uuid.UUID, Path(title="The ID of t
                  , response: Response
                  ,user_id: token_dependency):
     if upload_dep.user_check(attachment_id,user_id):
-        upload_dep.delete_file(attachment_id=attachment_id)
-        response.status_code = HTTPStatus.NO_CONTENT
-    else:
-        response.status_code=HTTPStatus.NOT_FOUND
+        if upload_dep.delete_file(attachment_id=attachment_id):
+            response.status_code = HTTPStatus.NO_CONTENT
+        else:
+            response.status_code = HTTPStatus.CONFLICT
+        return
+    response.status_code=HTTPStatus.NOT_FOUND
         

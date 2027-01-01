@@ -3,6 +3,7 @@ from langchain_qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient
 from omnichat_ai.agent.vector_store import embeddings
 from qdrant_client.models import Distance, VectorParams
+from qdrant_client.models import FieldCondition, Filter, FilterSelector, MatchValue
 
 import os
 
@@ -24,3 +25,20 @@ quadrant_vector_store = QdrantVectorStore(
     collection_name=collection_name,
     embedding=embeddings.embeddings,
 )
+
+
+def delete_file_chunks(file_id: str):
+    client.delete(
+        collection_name=collection_name,
+        points_selector=FilterSelector(
+            filter=Filter(
+                must=[
+                    FieldCondition(
+                        key="metadata.file_id",
+                        match=MatchValue(value=file_id),
+                    )
+                ]
+            )
+        ),
+        wait=True,
+    )
